@@ -3,7 +3,13 @@
 IKLwA turns the M-VAVE FM-1 into a three-track synth: **BASS**, **LEAD** and **DRONE**, a chorus, and
 the **TANK**, a feedback reverb you play. The screen is red on black.
 
-When it starts, press any key to skip the boot screen.
+When it starts, press any key to skip the boot screen, then press **PLAY**. The first time, that is FUNERAL TOLL, one of three
+[stock projects](#the-stock-projects).
+
+**On this page:** [the controls](#the-controls) · [the stock projects](#the-stock-projects) · [the grid](#the-grid-seq) ·
+[the tracks](#the-tracks-env) · [pitch bends](#pitch-bends) · [effects](#effects-fx) · [global and song](#global-link-and-song-glo) ·
+[LFOs](#lfos-tap-lfo) · [mixer](#mixer-tap-arp) · [playing live](#playing-live) · [corrupt](#corrupt-tap-scl) ·
+[saving and sounds](#saving-save) · [home](#home-home) · [with a drum machine](#with-a-drum-machine) · [MIDI](#midi)
 
 ## The controls
 
@@ -18,6 +24,21 @@ When it starts, press any key to skip the boot screen.
 | **Main encoder** | Picks the track. On the ENV and FX pages it turns the pages |
 | **K1-K4** | The four knobs. The screen labels what each one changes, and when you turn one the bottom line says what it does. Turn one quickly and it moves further |
 | **SEQ, ENV, FX, GLO, LFO, ARP, SCL, EDIT, SAVE, HOME** | Open the pages below. A quick tap opens a page; holding the button while you press a key does something else |
+
+## The stock projects
+
+| Slot | Project | What it is | Patterns |
+|---|---|---|---|
+| 14 | **FUNERAL TOLL** | Doom, 62 BPM. A slow riff in fifths that keeps falling on the tritone | 1 the riff, 2 the march, 3 the end |
+| 15 | **BODY COUNT** | Heavy EBM, 122 BPM. Sixteenths in octaves, with a struck plate for a backbeat | 1 the drill, 2 the push, 3 the break |
+| 16 | **NO LIGHT** | Dark ambient, 50 BPM. LEAD's pattern is shorter than the others, so it keeps landing somewhere new | 1 below, 2 deeper |
+
+**To load one:** tap SAVE, turn K1 to its slot, and tap white key 1. Nothing else needs to be plugged in.
+
+**To hear the rest of it:** hold HOME and tap white key 1, 2 or 3 for its patterns. Or turn on its song: tap GLO three times, then
+white key 3.
+
+They stay in the last three slots until you save over them. Clear the slot and the stock project is back.
 
 ## The grid (SEQ)
 
@@ -126,7 +147,8 @@ Press FX again, OCT+/- or turn the main encoder to move through them.
 - **NODE:** what happens inside the loop. DRIVE, the kind (CLEAN, GRIT, FOLD, RUST), WANDER, and SINK: below 0 the tail
   falls by octaves, above 0 it climbs.
 - **DUCK:** what pushes the sound down (FROM), how far (DEPTH), how long it takes to come back (RELEASE), and how much the
-  TANK ducks too. FROM is AUTO (a kick drum heard over MIDI, else every beat), BEAT, one drum track, or ANY of them.
+  TANK ducks too. FROM is AUTO (a kick drum heard over MIDI, else every beat), BEAT, one drum track, or ANY of them. A drum
+  track is one heard over MIDI, so on its own the synth ducks only on AUTO or BEAT. The bottom line says which it is doing.
 - **OUTPUT:** the TANK's return, a little DIRT on the whole mix, TONE, OUT.
 
 ## Global, link and song (GLO)
@@ -183,7 +205,7 @@ accents, ALL mixes them. Tap the same key again to undo it, or another key to ad
 
 <img src="screens/files.png" width="240" alt="The FILES page">
 
-16 project slots. **K1** picks a slot, **K3** moves along the project's name and **K4** changes the letter. White key **1**
+16 project slots, the last three with the [stock projects](#the-stock-projects) in them until you save there. **K1** picks a slot, **K3** moves along the project's name and **K4** changes the letter. White key **1**
 loads, **2** saves (so does SAVE again), **3** clears the slot, **4** starts an empty project with the same sounds. When
 something needs confirming, the screen asks you to press again.
 
@@ -201,6 +223,15 @@ the track's **black key** (1-3). **OCT+/-** or the PRESETS knob also moves throu
 
 The first six places start with a built-in sound. You can save over one; clear the place and the built-in is back. The small
 square marks the one you loaded or saved last.
+
+| Place | BASS | LEAD | DRONE |
+|---|---|---|---|
+| 1 | **LADDER** round and plain, a place to start | **WEEPER** slow and crying | **CATACOMB** the dark stack, with a lot of tail |
+| 2 | **GROWL** hold a note: the filter churns through the dirt | **ANVIL** a struck metal plate | **AMP WALL** fifths through a loud amp |
+| 3 | **TOMB FUZZ** slow, wide doom fuzz | **FROST BELL** cold and glassy | **HOLLOW** thin and empty |
+| 4 | **BODY HAMMER** short, hard EBM | **CHOIR** voices, far off | **BLACK WIND** mostly air |
+| 5 | **REESE** detuned, slowly moving | **THROAT** a low voice, vowels and gravel | **SIREN** metal that pumps |
+| 6 | **DEEP SUB** almost only the low end | **RAZOR** bright and sharp | **SOFT PAD** the gentle one |
 
 A sound is everything on the track's ENV pages, its two LFOs, and its bend RANGE and SLIDE. Notes, locks, the effects and the
 mix stay as they are. A sound you load is part of the project, so save the project too if you want it there next time.
@@ -226,9 +257,9 @@ scream stays.
 
 <img src="screens/link.png" width="240" alt="The LINK page">
 
-The synth plays on its own. It can also follow a drum machine. It was made to sit under
-[CUdGEL](https://github.com/voxmnemonic/CUdGEL), a separate drum firmware for another FM-1, and its demo is written to go
-with CUdGEL's, pattern for pattern.
+The synth plays on its own, and the stock projects are complete without drums. It can also follow a drum machine: its clock, its
+pattern changes, and its kick for the duck. It has the same buttons and pages as
+[CUdGEL](https://github.com/voxmnemonic/CUdGEL), a separate drum firmware for another FM-1.
 
 CUdGEL's side of the USB-C link is still in testing and not in a CUdGEL release yet. With a CUdGEL build that has it,
 connect the two with a USB-C data cable, then on CUdGEL hold EDIT and press GLO. Both run on their batteries.

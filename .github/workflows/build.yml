@@ -26,7 +26,7 @@ env:
   INNOEXTRACT_SHA256: 6989342c9b026a00a72a38f23b62a8e6a22cc5de69805cf47d68ac2fec993065
 
 jobs:
-  # Engine, UI, flash and MIDI checks on Linux (tools/run_tests.sh), about a minute.
+  # Engine, UI, flash and MIDI checks on Linux (tools/run_tests.sh), about a minute with the downloads.
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15

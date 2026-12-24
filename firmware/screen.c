@@ -20,10 +20,10 @@
 #include "velvet/vs_gfx.h"
 
 /* ---------------- Flash storage ----------------
- * CUdGEL has no use for the stock sample bank, so its first sectors
- * hold two save slots. Uploading samples with the M-VAVE workbench while this
- * firmware is installed overwrites them (the CRC then rejects the slot and the
- * default kit loads). */
+ * The stock sample bank is never played here, so the saves go in its first
+ * sectors: two working copies, the project slots, then the sounds. Uploading
+ * samples with the M-VAVE workbench overwrites them (the CRC then rejects the
+ * save, and the first stock project loads). */
 #define VS_FLASH_BASE   ((uint32_t)GROOVE_SAMPLE_OFFSET)
 #define VS_SLOT_SECTORS 3u
 #define VS_SLOT_BYTES   (VS_SLOT_SECTORS * FM1_FLASH_SECTOR_BYTES)
