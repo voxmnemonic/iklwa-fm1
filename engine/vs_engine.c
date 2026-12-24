@@ -259,17 +259,18 @@ static int16_t cho_buf[CHO_SIZE];       /* Q13 */ static unsigned cho_w; static 
 #ifndef TK_SIZE
 #define TK_SIZE 2304u                   /* 104 ms at 22.05 kHz */
 #endif
-static int16_t tk_buf[TK_LINES][TK_SIZE];   /* Q12: +-8 */
+static int16_t tk_buf[TK_LINES][TK_SIZE];   /* Q13: +-4 */
 static unsigned tk_w;
 static int32_t tk_cur[TK_LINES];            /* read distance now, Q8 */
 static int32_t tk_lp_s[TK_LINES], tk_hp_s[TK_LINES], tk_dc[TK_LINES], tk_gn[TK_LINES];
 static int32_t tk_out;                      /* the return, gliding */
 static int32_t tk_env, tk_lim = Q24; static uint32_t tk_lfo_ph;
 static const uint16_t tk_ap_len[3] VS_AUDIO_DATA = { 281, 199, 104 };
-static int16_t tk_ap_buf[3][284]; static unsigned tk_ap_i[3];
+static int16_t tk_ap_buf[3][284]; /* Q13 */ static unsigned tk_ap_i[3];
 #define SH_SIZE 1024u                       /* the octave shifter that makes it SINK (or rise) */
 static int16_t sh_buf[SH_SIZE]; static unsigned sh_w; static uint32_t sh_ph; static int32_t sh_lp, sh_amt, sh_hp;
-static int tk_phase; static int32_t tk_held, tk_yl, tk_yr, tk_pl, tk_pr, tk_in_g = Q24;
+static int tk_phase; static int32_t tk_in_g = Q24;
+static int32_t tk_dn[10], tk_ul[5], tk_ur[5];   /* the last samples in, and out of each side */
 
 /* DUCK: a hit pushes the envelope to its velocity, RELEASE lets it back */
 static volatile uint8_t dk_cnt[8], dk_vel[8]; static uint8_t dk_was[8];
@@ -1126,7 +1127,9 @@ VS_RARE void silence_all(void)
     }
     for (unsigned k = 0; k < 3; ++k) for (unsigned i = 0; i < 284; ++i) tk_ap_buf[k][i] = 0;
     for (unsigned i = 0; i < SH_SIZE; ++i) sh_buf[i] = 0;
-    sh_lp = sh_hp = tk_env = 0; tk_lim = Q24; tk_held = tk_yl = tk_yr = tk_pl = tk_pr = 0;
+    sh_lp = sh_hp = tk_env = 0; tk_lim = Q24;
+    for (unsigned i = 0; i < 10; ++i) tk_dn[i] = 0;
+    for (unsigned i = 0; i < 5; ++i) tk_ul[i] = tk_ur[i] = 0;
     master_lp_l = master_lp_r = mdc_xl = mdc_yl = mdc_xr = mdc_yr = 0;
     fx_cho_left = fx_tk_left = master_left = 0;
 }
@@ -1406,10 +1409,18 @@ VS_INLINE unsigned run_length(unsigned max)
     return len;
 }
 
+/* Between the full rate and the TANK's half: an 11-tap half-band filter. The
+ * midpoint of the six samples around it, h[0], h[s], .. h[5 s]: h[2 s], h[3 s]
+ * are the nearest. Keeps what is over 11 kHz from folding into the tail. */
+VS_INLINE int32_t half_mid(const int32_t *h, unsigned s)
+{
+    return MULQ(h[2 * s] + h[3 * s], 150 << 16, 24) - MULQ(h[s] + h[4 * s], 25 << 16, 24) + MULQ(h[0] + h[5 * s], 3 << 16, 24);
+}
 /* The TANK over a run: bus_vrb in, its two sides added to the mix. */
 VS_SHARED void tank_run(unsigned len, unsigned perf)
 {
-    static int32_t tv[TK_LINES][SEG / 2 + 1], tin[SEG / 2 + 1], tl[SEG / 2 + 1], tr[SEG / 2 + 1];
+    static int32_t tv[TK_LINES][SEG / 2 + 1], tin[SEG / 2 + 1], tlh[SEG / 2 + 6], trh[SEG / 2 + 6], dn[SEG + 10];
+    int32_t *const tl = tlh + 5, *const tr = trh + 5;       /* after the five before them */
     static int8_t sg[TK_LINES] = { 1, 1, -1, 1, 1, -1, -1, -1 };
     unsigned any = 0;
     for (unsigned i = 0; i < len; ++i) any |= bus_vrb[i] != 0;
@@ -1417,22 +1428,24 @@ VS_SHARED void tank_run(unsigned len, unsigned perf)
     if (fx_tk_left <= 0) return;
     fx_tk_left -= (int)len;
     const int frozen = (perf & VS_PERF_ENTOMB) != 0;
-    /* half the rate: the input averaged in pairs. ENTOMB shuts the lid. */
+    /* half the rate, filtered on the way. ENTOMB shuts the lid. */
     const int ph0 = tk_phase; unsigned nh = 0;
-    {   int ph = ph0; int32_t held = tk_held, g = tk_in_g;
+    {   int ph = ph0; int32_t g = tk_in_g;
+        for (unsigned i = 0; i < 10; ++i) dn[i] = tk_dn[i];
         const int32_t dg = ramp(g, frozen ? 0 : Q24, SEG);
         for (unsigned i = 0; i < len; ++i) {
-            int32_t x = MULQ(bus_vrb[i], g, 24); g = clampi32(g + dg, 0, Q24);
-            if (ph) tin[nh++] = (held >> 1) + (x >> 1); else held = x;
+            dn[10 + i] = MULQ(bus_vrb[i], g, 24) >> 1; g = clampi32(g + dg, 0, Q24);
+            if (ph) tin[nh++] = dn[5 + i] + half_mid(dn + i, 2);
             ph ^= 1;
         }
-        tk_phase = ph; tk_held = held; tk_in_g = g; }
+        for (unsigned i = 0; i < 10; ++i) tk_dn[i] = dn[len + i];
+        tk_phase = ph; tk_in_g = g; }
     if (nh) {
         for (unsigned a = 0; a < 3; ++a) {                  /* diffusion, as much as DENSE asks for */
             int16_t *b = tk_ap_buf[a]; const unsigned n = tk_ap_len[a]; unsigned p = tk_ap_i[a]; const int32_t g = m.tk_ap;
             for (unsigned k = 0; k < nh; ++k) {
-                int32_t d = (int32_t)b[p] * 4096, w = tin[k] + MULQ(d, g, 24);
-                b[p] = (int16_t)clampi32(shr_tz(w, 12), -32767, 32767);
+                int32_t d = (int32_t)b[p] * 2048, w = tin[k] + MULQ(d, g, 24);
+                b[p] = (int16_t)clampi32(shr_tz(w, 11), -32767, 32767);
                 tin[k] = d - MULQ(w, g, 24);
                 if (++p >= n) p = 0;
             }
@@ -1471,7 +1484,7 @@ VS_SHARED void tank_run(unsigned len, unsigned perf)
                 unsigned i0 = (unsigned)rp >> 8, i1 = i0 + 1u; int32_t f = rp & 255;
                 if (i0 >= TK_SIZE) i0 -= TK_SIZE;
                 if (i1 >= TK_SIZE) i1 -= TK_SIZE;
-                int32_t a = b[i0], y = (a * 256 + (b[i1] - a) * f) * 16;
+                int32_t a = b[i0], y = (a * 256 + (b[i1] - a) * f) * 8;
                 o[k] = y;
             }
             tk_cur[l] = to;
@@ -1540,7 +1553,7 @@ VS_SHARED void tank_run(unsigned len, unsigned perf)
                 int32_t x = frozen ? o[k] : MULQ(o[k], g, 24);
                 x += s > 0 ? tin[k] >> 1 : -(tin[k] >> 1);
                 /* toward zero, so tails die; to the nearest under ENTOMB, so they do not */
-                b[w] = (int16_t)clampi32(frozen ? (x + 2048) >> 12 : shr_tz(x, 12), -32767, 32767);
+                b[w] = (int16_t)clampi32(frozen ? (x + 1024) >> 11 : shr_tz(x, 11), -32767, 32767);
                 if (++w >= TK_SIZE) w = 0;
             }
         }
@@ -1551,14 +1564,16 @@ VS_SHARED void tank_run(unsigned len, unsigned perf)
     const int32_t rs = MULQ(ret, Q24 - MULQ(MULQ(m.dk_tank, m.dk_depth, 24), dk_s, 24), 24);
     const int32_t re = MULQ(ret, Q24 - MULQ(MULQ(m.dk_tank, m.dk_depth, 24), dk_e, 24), 24), dg = ramp(rs, re, len);
     int32_t g = rs; int ph = ph0; unsigned q = 0, loud = 0;
+    for (unsigned i = 0; i < 5; ++i) { tlh[i] = tk_ul[i]; trh[i] = tk_ur[i]; }
     for (unsigned i = 0; i < len; ++i, g += dg) {
         int32_t l, r;
-        if (ph) { tk_pl = tk_yl; tk_pr = tk_yr; tk_yl = tl[q]; tk_yr = tr[q]; ++q; l = (tk_pl >> 1) + (tk_yl >> 1); r = (tk_pr >> 1) + (tk_yr >> 1); }
-        else { l = tk_yl; r = tk_yr; }
+        if (ph) { l = half_mid(tlh + q, 1); r = half_mid(trh + q, 1); ++q; }
+        else { l = tlh[q + 2]; r = trh[q + 2]; }
         ph ^= 1;
         loud |= iabs(l) > QUIET || iabs(r) > QUIET;
         bus_l[i] += MULQ(l, g, 24); bus_r[i] += MULQ(r, g, 24);
     }
+    for (unsigned i = 0; i < 5; ++i) { tk_ul[i] = tlh[nh + i]; tk_ur[i] = trh[nh + i]; }
     if (loud) fx_tk_left = 4 * VS_SR / 10;
 }
 

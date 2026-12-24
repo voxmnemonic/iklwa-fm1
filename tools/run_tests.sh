@@ -9,6 +9,8 @@ SAN="-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined"
 for t in render_demo tank_test seq_test clock_test; do gcc $SAN -o build/$t host/$t.c engine/vs_engine.c -lm; done
 for q in 0 1 2 3 4 5 6 7; do ./build/render_demo build/p$q.wav $q 8; done
 ./build/tank_test
+gcc $SAN -o build/tank_tone_test host/tank_tone_test.c -lm
+./build/tank_tone_test
 ./build/seq_test
 ./build/clock_test
 gcc $SAN -o build/doc_screens host/doc_screens.c engine/vs_engine.c ui/vs_ui.c ui/vs_gfx.c -lm && ./build/doc_screens
