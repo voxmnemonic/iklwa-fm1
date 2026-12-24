@@ -119,6 +119,24 @@ int main(void)
         memset(part + at, 0xff, VS_SLOT_BYTES); memcpy(part + at, &hc, sizeof hc);
         CHECK(project_info(5, nm) == 0 && project_load(5) != 0, "CUdGEL's save is refused");
     }
+    {   /* a version 1 save, from before BASS and LEAD got their new voices */
+        vs_engine_new_project();
+        for (unsigned t = 0; t < 3; ++t) for (unsigned p = 0; p < VS_NPARAM; ++p) st->param[t][p] = (uint8_t)(t * 40 + p);
+        st->pattern[1].steps[1][4] = 0x31;
+        st->lock[0][0] = (struct vs_lock){ 3, 2, 21, 99 };          /* DRONE's MOTION DEPTH, as it was numbered then */
+        st->lock[0][1] = (struct vs_lock){ 4, 0, 5, 99 };           /* BASS's FM INDEX: gone */
+        st->lock[0][2] = (struct vs_lock){ 5, 1, 8, 99 };           /* LEAD's CUTOFF */
+        st->lfo[1][0][0] = 9;                                       /* on LEAD's CUTOFF */
+        CHECK(project_save(6) == 0, "save as version 1");
+        uint32_t one = 1; memcpy(part + VS_PROJ_BASE + 6u * VS_SLOT_BYTES + offsetof(struct vs_header, version), &one, 4);
+        vs_engine_new_project();
+        CHECK(project_load(6) == 0 && st->pattern[1].steps[1][4] == 0x31, "a version 1 project loads");
+        CHECK(st->param[2][VS_X2] == 80 + 21 && st->param[2][VS_CUT] == 80 + 8 && st->param[2][VS_REL] == 80 + 19, "DRONE sounds as it did");
+        CHECK(st->param[0][VS_TUNE] == 1 && st->param[0][VS_REL] == 19 && st->param[0][VS_WAVE] == 53, "BASS keeps its tune and envelope, on the new oscillators");
+        CHECK(vs_lock_get(0, 3, 2, VS_X2) == 99 && vs_lock_get(0, 5, 1, VS_CUT) == 99 && vs_lock_count(0) == 2, "locks follow their settings");
+        CHECK(st->lfo[1][0][0] == VS_CUT + 1, "so do LFOs");
+        vs_engine_load_defaults(); vs_engine_apply_all();
+    }
     st->song_on = 0; st->link = 7;
     /* MIDI routing */
     vs_device_midi((const uint8_t[]){0xfa}, 1);

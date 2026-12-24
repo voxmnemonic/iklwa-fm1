@@ -68,11 +68,15 @@ int main(void)
     in.keys &= ~(1u << white_keys[8]); step();
     key(black_keys[0]); in.keys |= 1u << white_keys[3]; step(); knob(1, 6); tick_ms(100); shot("lock"); in.keys &= ~(1u << white_keys[3]); step(); tick_ms(1500);
     key(black_keys[2]); tap(VS_B_ENV); tick_ms(700); shot("stack");
-    tap(VS_B_ENV); tick_ms(300); shot("drone_fm"); for (int i = 0; i < 4; ++i) tap(VS_B_ENV); tick_ms(700); shot("motion");
-    key(black_keys[1]); in.buttons |= 1u << VS_B_OCT_DOWN; step(); in.buttons = 0; step();
-    for (int i = 0; i < 6; ++i) tap(VS_B_ENV);                                   /* round to OSC 2 */
-    knob(3, 1); tick_ms(700); shot("osc2");
-    for (int i = 0; i < 4; ++i) tap(VS_B_ENV); knob(0, 1); tick_ms(700); shot("dirt");
+    tap(VS_B_ENV); tick_ms(300); shot("drone_fm"); tap(VS_B_ENV); tick_ms(700); shot("motion");
+    key(black_keys[1]); tap(VS_B_OCT_DOWN); tap(VS_B_OCT_DOWN); tick_ms(1900); shot("table");
+    in.keys |= 1u << white_keys[6]; step(); knob(2, 6); hold_for(200); shot("table_step"); in.keys = 0; step();
+    tap(VS_B_ENV); knob(1, 1); tick_ms(1500); shot("scan");
+    tap(VS_B_ENV); tick_ms(700); shot("lead_osc2");
+    tap(VS_B_ENV); knob(3, 1); tick_ms(700); shot("lead_filter"); knob(3, -1);
+    key(black_keys[0]); tick_ms(300); shot("bass_filter"); tap(VS_B_OCT_DOWN); tick_ms(300); shot("osc3");
+    tap(VS_B_OCT_DOWN); tap(VS_B_OCT_DOWN); tick_ms(300); shot("osc1");
+    key(black_keys[1]); tap(VS_B_OCT_DOWN); tap(VS_B_OCT_DOWN); tap(VS_B_OCT_DOWN); knob(0, 1); tick_ms(700); shot("dirt");
     tap(VS_B_FX); knob(1, 1); tick_ms(900); shot("chorus");
     tap(VS_B_FX); knob(1, 1); tick_ms(900); shot("tank");
     tap(VS_B_FX); knob(0, 30); knob(0, 10); tick_ms(900); shot("node");

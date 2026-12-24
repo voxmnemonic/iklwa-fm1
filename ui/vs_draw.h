@@ -94,14 +94,14 @@ static void top(const char *left, uint32_t now)
  * letters at most. */
 static const char knob_words[] =
     /* 0: the sound entries, as BASS has them */
-    "THE WAVE IT STARTS FROM\0"
+    "WAVE OF THE FIRST OSCILLATOR\0"
     "ROOT PITCH OF THE TRACK\0"
-    "ADDS A SINE AN OCTAVE BELOW\0"
+    "ADDS HISS\0"
     "SLIDES BETWEEN TOUCHING NOTES\0"
-    "FM PITCH: SETS THE OVERTONES\0"
-    "HOW MUCH FM: MORE IS BRIGHTER\0"
-    "HOW LONG THE FM BITE LASTS\0"
-    "FM FEEDBACK: EDGE, THEN NOISE\0"
+    "WAVE OF THIS OSCILLATOR\0"
+    "ITS PITCH, IN SEMITONES\0"
+    "A LITTLE OUT OF TUNE: THICKER\0"
+    "HOW LOUD IT IS\0"
     "LOWER IS DARKER, HIGHER BRIGHTER\0"
     "WHISTLE AT THE CUTOFF\0"
     "HOW FAR F.ENV MOVES THE CUTOFF\0"
@@ -114,10 +114,6 @@ static const char knob_words[] =
     "TIME TO FALL TO SUSTAIN\0"
     "LEVEL WHILE THE NOTE IS HELD\0"
     "FADE OUT AFTER THE NOTE ENDS\0"
-    "FEWER BITS: ROUGHER\0"
-    "LOWER SAMPLE RATE: RINGING GRIT\0"
-    "CLEAN SOUND AGAINST DIRT\0"
-    "ACCENTS OPEN THE FILTER THIS FAR\0"
     "HOW HARD IT HITS THE DISTORTION\0"
     "KIND OF DISTORTION\0"
     "CHARACTER OF THAT DISTORTION\0"
@@ -130,24 +126,27 @@ static const char knob_words[] =
     "LEFT TO RIGHT\0"
     "NOTE LENGTH WITHIN ITS STEP\0"
     "REMOVES LOW END\0"
-    /* 36: LEAD: OSC 2, FOLD */
-    "WAVE OF THE SECOND OSCILLATOR\0"
-    "ITS PITCH, IN SEMITONES\0"
-    "PUSHES IT OUT OF TUNE: THICKER\0"
-    "HOW LOUD IT IS\0"
-    "FOLDS THE WAVE: BRIGHT AND BUZZY\0"
-    "EXTRA FOLDING ON EVERY NOTE\0"
-    "TIME FOR THAT EXTRA TO ARRIVE\0"
-    "TIME FOR IT TO FADE\0"
-    /* 44: DRONE: SHAPE SPREAD DRIFT, MOTION */
+    /* 32: LEAD: TABLE, SCAN, OSC 2's OFFSET, the filter's TYPE */
+    "WHICH SET OF 8 WAVES\0"
+    "WHERE IN THE TABLE IT PLAYS\0"
+    "HOW THE STEPS TRAVEL\0"
+    "HOW FAR THEY GO, UP OR DOWN\0"
+    "EACH NOTE STARTS OFF BY THIS MUCH\0"
+    "HOW LONG IT TAKES TO COME BACK\0"
+    "READS FURTHER ON THAN OSC 1\0"
+    "WHICH PART OF THE SOUND IT KEEPS\0"
+    /* 40: DRONE: STACK, FM, MOTION */
     "THE CHORD IT STACKS ON A NOTE\0"
     "WIDER, AND SLIGHTLY OUT OF TUNE\0"
+    "FM PITCH: SETS THE OVERTONES\0"
+    "HOW MUCH FM: MORE IS BRIGHTER\0"
     "SLOW PITCH WANDER\0"
+    "FM FEEDBACK: EDGE, THEN NOISE\0"
     "SPEED OF THE BREATHING\0"
     "HOW DEEP IT BREATHES\0"
     "ADDS A BREATH OF NOISE\0"
     "ROCKS IT SIDE TO SIDE\0"
-    /* 51: the effects, then GLOBAL, in vs_mparam order */
+    /* 50: the effects, then GLOBAL, in vs_mparam order */
     "HOW FAST IT SWIRLS\0"
     "HOW STRONGLY IT WOBBLES\0"
     "MONO TO WIDE STEREO\0"
@@ -172,29 +171,24 @@ static const char knob_words[] =
     "DELAYS EVERY SECOND STEP\0"
     "STEPS IN THE SELECTED TRACK\0"
     "PATTERN THAT PLAYS\0"
-    /* 75: LFO */
+    /* 74: LFO */
     "WHICH SETTING IT MOVES\0"
     "HOW LONG ONE CYCLE TAKES\0"
     "HOW FAR, AND WHICH WAY\0"
     "HOW IT MOVES\0"
-    /* 79: KEYS */
+    /* 78: KEYS */
     "ROOT NOTE FOR ALL TRACKS\0"
     "WHICH NOTES THE KEYS PLAY\0"
     "MOVES THIS TRACK BY OCTAVES\0"
     "WHICH TRACK THE KEYS PLAY\0";
-enum { HELP_LEAD = 36, HELP_DRONE = 44, HELP_M = 51, HELP_LFO = 75, HELP_KEY = 79 };
+enum { HELP_M = 50, HELP_LFO = 74, HELP_KEY = 78 };
 static const char *help_at(int i) { const char *p = knob_words; while (i--) while (*p++) { } return p; }
 static const char *help_sound(int t, int p)
 {
-    if (t == VS_LEAD_T && p >= VS_RATIO && p <= VS_FDBK) p += HELP_LEAD - VS_RATIO;
-    else if (t == VS_LEAD_T && p >= VS_X1 && p <= VS_X4) p += HELP_LEAD + 4 - VS_X1;
-    else if (t == VS_DRONE_T) {
-        if (p == VS_WAVE) p = HELP_DRONE;
-        else if (p == VS_SUB) p = HELP_DRONE + 1;
-        else if (p == VS_FMDEC) p = HELP_DRONE + 2;
-        else if (p >= VS_X1 && p <= VS_X4) p += HELP_DRONE + 3 - VS_X1;
-    }
-    return help_at(p);
+    /* the first three pages: BASS's OSC 3 as its OSC 2, then LEAD's, DRONE's */
+    static const uint8_t own[3][12] = { { 0, 1, 2, 3, 4, 5, 6, 7, 4, 5, 6, 7 }, { 32, 1, 33, 3, 34, 35, 36, 37, 38, 5, 6, 7 },
+                                        { 40, 1, 41, 3, 42, 43, 44, 45, 46, 47, 48, 49 } };
+    return help_at(p < 12 ? own[t][p] : t == VS_LEAD_T && p == VS_DUCKCUT ? 39 : p - 4);
 }
 /* the footer of a page of four knobs, or 0: no knob turned here yet */
 static const char *knob_help(void)
@@ -279,53 +273,46 @@ struct row { const char *name; char value[12]; int v, max, locked; };
 
 /* --- the live icon beside a sound page's band: what its four knobs do,
  * redrawn from the values shown (locks included). --- */
-enum { IK_FM, IK_GRIT, IK_SEND, IK_OUT, IK_OSC, IK_ADSR, IK_OSC2, IK_FOLD, IK_OPS, IK_FILTER = IK_OPS, IK_DIRT, IK_STACK, IK_MOTION };
-static const uint8_t page_icon[VS_TRACKS][9] = {
-    { IK_OSC, IK_FM, IK_FILTER, IK_ADSR, IK_ADSR, IK_GRIT, IK_DIRT, IK_SEND, IK_OUT },
-    { IK_OSC, IK_OSC2, IK_FILTER, IK_ADSR, IK_ADSR, IK_FOLD, IK_DIRT, IK_SEND, IK_OUT },
-    { IK_STACK, IK_FM, IK_FILTER, IK_ADSR, IK_ADSR, IK_MOTION, IK_DIRT, IK_SEND, IK_OUT } };
+enum { IK_FM, IK_SEND, IK_OUT, IK_ADSR, IK_OPS, IK_FILTER = IK_OPS, IK_DIRT, IK_STACK, IK_MOTION, IK_VCO, IK_WAVE };
+static const uint8_t page_icon[VS_TRACKS][3] = { { IK_VCO, IK_VCO, IK_VCO }, { IK_WAVE, IK_WAVE, IK_WAVE }, { IK_STACK, IK_FM, IK_MOTION } };
+static const uint8_t rest_icon[6] = { IK_FILTER, IK_ADSR, IK_ADSR, IK_DIRT, IK_SEND, IK_OUT };
 static int icon_wave(int w, int p)              /* one turn = 256, out +-100 */
 {
     p &= 255;
-    if (w == 1) return (p - 128) * 25 / 32;      /* saw */
-    if (w == 2) return p & 128 ? -80 : 80;       /* square */
     if (w == 3) return 100;                      /* level: an envelope alone */
     int x = p & 127, y = x * (128 - x) / 41;    /* sine, near enough */
     return p & 128 ? -y : y;
 }
 /* The picture voice's settings, and what each page's knobs set them to: a
  * table rather than code, which keeps the whole thing in a few hundred bytes. */
-enum { P_AMP, P_F, P_F2, P_W1, P_W2, P_M2, P_SW, P_SWD, P_DEC, P_ATK, P_HOLD, P_SUS, P_RELAT, P_REL,
-       P_IDX, P_RAT, P_FDEC, P_FB, P_NZ, P_NZT, P_SM, P_BITS, P_SH, P_MIX, P_FOLD, P_DRV, P_ECHO,
-       P_EFB, P_CLICK, P_UNI, P_JIT, P_AJIT, NP };
-static const int16_t icon_def[NP] = { 100, 192, 96, 0, 0, 0, 0, 256, 250, 0, 0, 0, 64, 256,
-                                      0, 16, 256, 0, 0, 0, 256, 0, 1, 128, 0, 0, 0, 256, 0, 0, 0, 0 };
-/* one setting: knob (K1-K4, or 4: none) times mul, shifted, plus add (bit 3 of
- * sh: add to what an earlier entry set; bit 4: add is doubled) */
+enum { P_AMP, P_F, P_W1, P_DEC, P_ATK, P_SUS, P_RELAT, P_REL, P_IDX, P_RAT, P_FDEC, P_FB, P_NZ, P_CLICK, P_UNI, NP };
+static const int16_t icon_def[NP] = { 100, 192, 0, 250, 0, 0, 64, 256, 0, 16, 256, 0, 0, 0, 0 };
+/* one setting: knob (K1-K4, or 4: none) times mul, shifted, plus add (bit 4 of sh: add is doubled) */
 struct icon_op { uint8_t dk, mul, sh, add; };
 #define IO(dst, k, mul, sh, add) { (uint8_t)((dst) | (k) << 5), (uint8_t)(int8_t)(mul), (uint8_t)((sh) | ((add) > 255 ? 16 : 0)), (uint8_t)((add) > 255 ? (add) / 2 : (add)) }
 #define IC(dst, v) IO(dst, 4, 0, 0, v)
 #define IDK(dst, k) IO(dst, k, 40, 7, 216)     /* a decay knob, as a per-point multiplier (Q8) */
 static const struct icon_op icon_ops[] = {
     /* FM     */ IC(P_F, 128), IO(P_RAT, 0, 45, 5, 4), IO(P_IDX, 1, 2, 0, 0), IDK(P_FDEC, 2), IO(P_FB, 3, 1, 0, 0), IC(P_DEC, 252),
-    /* GRIT   */ IC(P_F, 64), IC(P_DEC, 256), IO(P_BITS, 0, 5, 4, 0), IO(P_SH, 1, 1, 3, 1), IO(P_MIX, 2, 1, 0, 1),
     /* SEND   */ IC(P_F, 256), IO(P_DEC, 1, 1, 2, 220), IC(P_CLICK, 100), IO(P_NZ, 1, 1, 0, 0), IO(P_IDX, 0, 1, 1, 0), IC(P_RAT, 2),
     /* OUT    */ IO(P_AMP, 0, 100, 7, 0), IO(P_RELAT, 2, 1, 2, 4), IC(P_REL, 120),
-    /* OSC    */ IO(P_W1, 0, 3, 7, 0), IO(P_F, 1, 2, 0, 96), IO(P_F2, 1, 1, 0, 48), IO(P_M2, 2, 1, 0, 0), IC(P_DEC, 256),
     /* ADSR   */ IC(P_UNI, 1), IC(P_W1, 3), IO(P_ATK, 0, 21, 7, 1), IDK(P_DEC, 1), IO(P_SUS, 2, 2, 0, 0), IC(P_RELAT, 44), IDK(P_REL, 3),
-    /* OSC2   */ IC(P_F, 96), IO(P_W2, 0, 3, 7, 0), IO(P_F2, 1, 3, 0, 48), IO(P_F2, 2, 1, 2 | 8, 0), IO(P_M2, 3, 1, 0, 0), IC(P_DEC, 256),
-    /* FOLD   */ IC(P_F, 96), IO(P_FOLD, 0, 2, 0, 64), IO(P_IDX, 1, 1, 0, 0), IO(P_ATK, 2, 21, 7, 1), IDK(P_DEC, 3),
 };
 /* where each page's entries start, in IK_ order, and the end */
-static const uint8_t icon_op0[] = { 0, 6, 11, 17, 20, 25, 32, 38, 43 };
-_Static_assert(sizeof icon_ops / sizeof icon_ops[0] == 43 && sizeof icon_op0 == IK_OPS + 1, "icon_op0 out of step with icon_ops");
+static const uint8_t icon_op0[] = { 0, 6, 12, 15, 22 };
+_Static_assert(sizeof icon_ops / sizeof icon_ops[0] == 22 && sizeof icon_op0 == IK_OPS + 1, "icon_op0 out of step with icon_ops");
 
 static void icon_pts(int k, const struct row *r, uint32_t now, int8_t *o)
 {
     if (k == IK_FILTER) {                       /* the response, swept live by ENV AMT */
-        int cp = r[0].v / 2 + (r[2].v - 64) * (63 - (int)(now / 16u % 64u)) / 128;
+        int cp = r[0].v / 2 + (r[2].v - 64) * (63 - (int)(now / 16u % 64u)) / 128, type = ui.track == VS_LEAD_T ? (r[3].v * VS_FTYPES) >> 7 : 0;
         for (int i = 0; i < 64; ++i) {
-            int dd = i - cp, y = 40 - (dd > 0 ? dd * 7 : 0) + r[1].v * 60 / 127 * 4 / (4 + (dd < 0 ? -dd : dd));
+            int dd = i - cp, a = dd < 0 ? -dd : dd, hump = r[1].v * 60 / 127 * 4 / (4 + a), y = 40 + hump;
+            if (type == 0) y -= dd > 0 ? dd * (ui.track ? 5 : 9) : 0;       /* LOW: BASS's is the steeper */
+            else if (type == 1) y -= a * 5;                                 /* BAND */
+            else if (type == 2) y += dd < 0 ? dd * 5 : 0;                   /* HIGH */
+            else if (type == 3) y = 40 - 480 / (4 + a);                     /* NOTCH */
+            else y += hump;                                                 /* PEAK */
             o[i] = (int8_t)(y < -100 ? -100 : y > 100 ? 100 : y);
         }
         return;
@@ -334,35 +321,22 @@ static void icon_pts(int k, const struct row *r, uint32_t now, int8_t *o)
     for (int i = 0; i < NP; ++i) P[i] = icon_def[i];
     for (int j = icon_op0[k]; j < icon_op0[k + 1]; ++j) {
         const struct icon_op *op = &icon_ops[j];
-        int src = op->dk >> 5, v = (src < 4 ? r[src].v * (int8_t)op->mul >> (op->sh & 7) : 0) + (op->add << (op->sh >> 4));
-        P[op->dk & 31] = (op->sh & 8 ? P[op->dk & 31] : 0) + v;
+        int src = op->dk >> 5;
+        P[op->dk & 31] = (src < 4 ? r[src].v * (int8_t)op->mul >> (op->sh & 7) : 0) + (op->add << (op->sh >> 4));
     }
     if (P[P_RELAT] < 5) P[P_RELAT] = 64;        /* OUT's GATE at 0: no gate */
-    int amp = P[P_AMP] - (int)(P[P_AJIT] ? vs_gfx_rand() % (unsigned)P[P_AJIT] : 0u),
-        f = P[P_F] + (int)(P[P_JIT] ? vs_gfx_rand() % (unsigned)P[P_JIT] : 0u),
-        bits = P[P_NZT] == 1 ? 40 : P[P_BITS], echo = P[P_ECHO], atk = P[P_ATK], sus = P[P_SUS];
-    int e = atk ? 0 : 256, ie = 256, se = 256, p1 = (int)(now / 4u), p2 = 0, pm = 0, prev = 0, lp = 0, hx = 0, g = 256, t0 = 0;
+    int atk = P[P_ATK], sus = P[P_SUS], e = atk ? 0 : 256, ie = 256, p1 = (int)(now / 4u), pm = 0, prev = 0;
     uint32_t rng = 0x2545f491u + (now / 120u) * 2654435761u;
     for (int i = 0; i < 64; ++i) {
-        if (echo && i && i % echo == 0) { g = g * P[P_EFB] >> 8; e = 256; t0 = i; }
         if (i < atk) e = (i + 1) * 256 / atk;
         else if (i >= P[P_RELAT]) e = e * P[P_REL] >> 8;
-        else if (i >= atk + P[P_HOLD] + t0) e = sus + ((e - sus) * P[P_DEC] >> 8);
+        else e = sus + ((e - sus) * P[P_DEC] >> 8);
         int m = P[P_IDX] * ie >> 8; ie = ie * P[P_FDEC] >> 8;
-        pm += f * P[P_RAT] >> 4; p1 += f + (P[P_SW] * se >> 8); se = se * P[P_SWD] >> 8; p2 += P[P_F2];
-        int x = icon_wave(P[P_W1], (p1 >> 4) + m * icon_wave(0, (pm >> 4) + (P[P_FB] * prev >> 7)) / 100);
-        if (P[P_M2]) x = (x * (128 - P[P_M2]) + icon_wave(P[P_W2], p2 >> 4) * P[P_M2]) >> 7;
+        pm += P[P_F] * P[P_RAT] >> 4; p1 += P[P_F];
+        int x = prev = icon_wave(P[P_W1], (p1 >> 4) + m * icon_wave(0, (pm >> 4) + (P[P_FB] * prev >> 7)) / 100);
         rng = rng * 1103515245u + 12345u;
-        if (P[P_NZ]) { int n = ((int)(rng >> 24) - 128) * 25 / 32; x = P[P_NZT] == 2 ? x * n / 100 : (x * (128 - P[P_NZ]) + n * P[P_NZ]) >> 7; }
-        if (P[P_FOLD]) { x = x * (P[P_FOLD] + (e * P[P_IDX] >> 8)) >> 6; while (x > 100 || x < -100) x = (x > 0 ? 200 : -200) - x; }
-        if (P[P_DRV]) { x = x * (64 + P[P_DRV]) >> 6; x = x > 100 ? 100 : x < -100 ? -100 : x; }
-        int cl = x;
-        if (i % P[P_SH] == 0) hx = x;
-        x = bits > 1 ? hx / bits * bits : hx;
-        x = cl + ((x - cl) * P[P_MIX] >> 7);
-        lp += (x - lp) * P[P_SM] >> 8; x = lp; prev = x;
-        int y = (x * (P[P_FOLD] ? 256 : e) >> 8) * g >> 8;
-        y = y * amp / 100 + (i == t0 ? P[P_CLICK] * g >> 8 : 0);
+        if (P[P_NZ]) x = (x * (128 - P[P_NZ]) + ((int)(rng >> 24) - 128) * 25 / 32 * P[P_NZ]) >> 7;
+        int y = (x * e >> 8) * P[P_AMP] / 100 + (i ? 0 : P[P_CLICK]);
         if (P[P_UNI]) y = y * 2 - 100;
         o[i] = (int8_t)(y < -100 ? -100 : y > 100 ? 100 : y);
     }
@@ -380,7 +354,13 @@ static void icon_box(int k, const struct row *r, uint32_t now, int x0, int y0, i
     if (k == IK_DIRT) { vs_curve_request(ui.track); (void)vs_curve_read(pts); }
     else if (k == IK_MOTION) for (int i = 0; i < 64; ++i)   /* its slow swell, moving at RATE */
         pts[i] = (int8_t)(vs_gfx_isin(i * 5 + (int)(now * (unsigned)(r[0].v + 4) / 700u)) * r[1].v / 160 + (int)(vs_gfx_rand() % (unsigned)(1 + r[2].v / 6)));
-    else icon_pts(k, r, now, pts);
+    else if (k == IK_VCO) {                     /* its wave, as high and as loud as it is set */
+        const int two = ui.sound_page != 0, lv = two ? r[3].v : 127, f = two ? 8 + r[1].v / 4 : 24;
+        for (int i = 0; i < 64; ++i) pts[i] = (int8_t)(vs_vco_point((unsigned)(r[0].v * VS_VCOS) >> 7, (unsigned)(i * f / 8)) * lv / 127);
+    } else if (k == IK_WAVE) {                  /* LEAD's second read of the table */
+        int p = (int)vs_scan_now() + r[0].v - 64; p = p < 0 ? 0 : p > 127 ? 127 : p;
+        for (int i = 0; i < 64; ++i) pts[i] = (int8_t)(vs_wave_point((unsigned)p, (unsigned)i * 2u) * r[3].v / 170);
+    } else icon_pts(k, r, now, pts);
     int mid = y0 + h / 2, lx = -1, ly = 0;
     for (int i = 0; i < 64; ++i) {
         int x = x0 + 4 + i * (w - 9) / 63;
@@ -639,27 +619,6 @@ static void category(const char *head, const char *group, int gi, int gn, const 
     bottom_mm(now, 0);
 }
 
-static void draw_sound(uint32_t now)
-{
-    struct vs_state *s = vs_state();
-    const char *group = vs_sound_page((unsigned)ui.track, (unsigned)ui.sound_page);
-    char head[24]; scopy(head, vs_track_name((unsigned)ui.track), sizeof head);
-    scat(head, "  SYNTH", sizeof head);
-    struct row r[4];
-    for (int k = 0; k < 4; ++k) {
-        int p = (int)vs_sound_param((unsigned)ui.track, (unsigned)(ui.sound_page * 4 + k)), val = s->param[ui.track][p];
-        r[k].locked = 0;
-        if (ui.hold_key >= 0 && ui.hold_track == ui.track) {
-            int lv = vs_lock_get(s->current, (unsigned)ui.hold_step, (unsigned)ui.track, (unsigned)p);
-            if (lv >= 0) { val = lv; r[k].locked = 1; } else r[k].locked = 2;   /* held: turning locks it */
-        }
-        r[k].name = vs_param_label((unsigned)ui.track, (unsigned)p);
-        vs_value_format((unsigned)ui.track, (unsigned)p, val, r[k].value);
-        r[k].v = val; r[k].max = 127;
-    }
-    category(head, group, ui.sound_page, N_SOUND, r, page_icon[ui.track][ui.sound_page], now);
-}
-
 /* --- the pages with a picture across them: the effects and LINK --- */
 static void picture_page(const char *head, const char *group, int gi, int gn, const struct row *r, const char *foot, uint32_t now)
 {
@@ -675,13 +634,75 @@ static void picture_page(const char *head, const char *group, int gi, int gn, co
         if (on) vs_gfx_rect(0, y - 1, VS_W, 24, INK); else if (k) dotted(0, y - 2, VS_W);
         char kn[3] = { 'K', (char)('1' + k), 0 };
         vs_gfx_text(4, y + 6, kn, c, 1);
-        vs_gfx_text_bold(20, y + 3, r[k].name, c, 2);
+        int nx = vs_gfx_text_bold(20, y + 3, r[k].name, c, 2) + 6;
+        if (r[k].locked == 1) vs_gfx_text_bold(nx, y + 7, "LOCK", c, 1);
         bold_right(VS_W - 4, y + 3, r[k].value, c, 2);
         int w = VS_W - 24, f = r[k].max > 0 ? r[k].v * w / r[k].max : 0;
         vs_gfx_hline(20, y + 21, w, c); vs_gfx_rect(20, y + 20, f > w ? w : f, 3, c);
     }
     if (foot) bottom(now, foot); else bottom_mm(now, 0);
 }
+/* LEAD's TABLE and SCAN pages: the table's eight waves on the left, the first
+ * at the bottom, and 16 steps on the right, each as high as the place in the
+ * table it plays. The heavy wave is the one sounding now. */
+#define TABLE_Y(pos) (110 - (int)(pos) * 49 / 127)
+static void table_wave(int pos, int h, int heavy)
+{
+    int ly = 0, y0 = TABLE_Y(pos), x0 = 4 + pos * 14 / 127;
+    for (int x = 0; x < 82; ++x) {
+        int y = y0 - vs_wave_point((unsigned)pos, (unsigned)(x * 64 / 82)) * h / 90;
+        if (heavy && x < 80) { const int yn = y0 - vs_wave_point((unsigned)pos, (unsigned)((x + 2) * 64 / 82)) * h / 90; vs_gfx_rect(x0 + x + 2, yn - 4, 1, 10, BG); }
+        if (x) { if (heavy) { thick(x0 + x - 1, ly, x0 + x, y, INK); vs_gfx_line(x0 + x - 1, ly - 1, x0 + x, y - 1, INK); } else vs_gfx_line(x0 + x - 1, ly, x0 + x, y, INK); }
+        ly = y;
+    }
+}
+static void draw_table(uint32_t now)
+{
+    const struct vs_state *s = vs_state();
+    const uint8_t *st = s->pattern[s->current].steps[VS_LEAD_T];
+    int run = vs_running(), len = track_len(VS_LEAD_T), at = (int)vs_track_position(VS_LEAD_T), pos = run || vs_track_activity(VS_LEAD_T) ? (int)vs_scan_now() : s->param[VS_LEAD_T][VS_SUB];
+    for (int w = VS_WAVES - 1; w >= 0; --w) table_wave(w * 127 / (VS_WAVES - 1), 6, 0);
+    table_wave(pos, 11, 1);
+    for (int i = 0; i < 16; ++i) {
+        int k = ui.step_page * 16 + i, x = 109 + i * 8 + (i >> 2), here = run && k == at;
+        if (k >= len) break;
+        int y = TABLE_Y(vs_scan_step(s->current, (unsigned)k)), own = vs_lock_get(s->current, (unsigned)k, VS_LEAD_T, VS_SUB) >= 0;
+        if (here) { vs_gfx_rect(x, 116, 7, 3, INK); dotted(100, TABLE_Y(pos), x - 100); }
+        if (st[k] & VS_STEP_ON) {                             /* a note: a block on a stem; its own place: hollow */
+            vs_gfx_rect(x + 3, y, 1, 113 - y, INK); vs_gfx_rect(x, y - 3, 7, 6, INK);
+            if (own) vs_gfx_rect(x + 2, y - 1, 3, 2, BG);
+        } else vs_gfx_rect(x + 1, y - 1, 5, 1, INK);
+        if (ui.hold_key >= 0 && ui.hold_step == k) vs_gfx_frame(x - 2, y - 5, 11, 10, INK);
+    }
+    (void)now;
+}
+static void draw_sound(uint32_t now)
+{
+    struct vs_state *s = vs_state();
+    const char *group = vs_sound_page((unsigned)ui.track, (unsigned)ui.sound_page);
+    char head[24]; scopy(head, vs_track_name((unsigned)ui.track), sizeof head);
+    scat(head, "  SYNTH", sizeof head);
+    struct row r[4];
+    for (int k = 0; k < 4; ++k) {
+        int p = SOUND_P(k), val = s->param[ui.track][p];
+        r[k].locked = 0;
+        if (ui.hold_key >= 0 && ui.hold_track == ui.track) {
+            int lv = vs_lock_get(s->current, (unsigned)ui.hold_step, (unsigned)ui.track, (unsigned)p);
+            if (lv >= 0) { val = lv; r[k].locked = 1; } else r[k].locked = 2;   /* held: turning locks it */
+        }
+        r[k].name = vs_param_label((unsigned)ui.track, (unsigned)p);
+        vs_value_format((unsigned)ui.track, (unsigned)p, val, r[k].value);
+        r[k].v = val; r[k].max = 127;
+    }
+    if (ui.track == VS_LEAD_T && ui.sound_page < 2) {
+        const char *h = knob_help();
+        picture_page(head, group, ui.sound_page, N_SOUND, r, ui.hold_key >= 0 && !ui.sound_page ? "K3: THIS STEP'S OWN PLACE" : h ? h : "HOLD A STEP: SET ITS OWN PLACE", now);
+        draw_table(now);
+        return;
+    }
+    category(head, group, ui.sound_page, N_SOUND, r, ui.sound_page < 3 ? page_icon[ui.track][ui.sound_page] : rest_icon[ui.sound_page - 3], now);
+}
+
 static int bay(int x, int y) { static const uint8_t b[16] = { 0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5 }; return b[(y & 3) * 4 + (x & 3)]; }
 /* The TANK: a vessel. Its level is the tail ringing in it now, DENSE its
  * thickness, WANDER its swell, DRIVE what tears its surface. */
@@ -960,7 +981,7 @@ static void draw_lfo(uint32_t now)
     const uint8_t *l = s->lfo[t][i];
     struct row r[4];
     r[0].name = "DEST";
-    if (l[0]) scopy(r[0].value, vs_param_label((unsigned)t, vs_sound_param((unsigned)t, l[0] - 1u)), sizeof r[0].value);
+    if (l[0]) scopy(r[0].value, vs_param_label((unsigned)t, l[0] - 1u), sizeof r[0].value);
     else scopy(r[0].value, "OFF", sizeof r[0].value);
     r[0].v = l[0]; r[0].max = VS_NPARAM;
     r[1].name = "RATE"; scopy(r[1].value, vs_lfo_rate_name(l[1]), sizeof r[1].value); r[1].v = l[1]; r[1].max = VS_LFO_RATES - 1;

@@ -11,6 +11,8 @@ for q in 0 1 2 3 4 5 6 7; do ./build/render_demo build/p$q.wav $q 8; done
 ./build/tank_test
 gcc $SAN -o build/tank_tone_test host/tank_tone_test.c -lm
 ./build/tank_tone_test
+gcc $SAN -Wno-unused-function -o build/voice_test host/voice_test.c -lm
+./build/voice_test
 ./build/seq_test
 ./build/clock_test
 gcc $SAN -o build/doc_screens host/doc_screens.c engine/vs_engine.c ui/vs_ui.c ui/vs_gfx.c -lm && ./build/doc_screens

@@ -109,8 +109,10 @@ static int param_step(int p)
 {
     switch (p) {
     case VS_DTYPE: return 22;
-    case VS_RATIO: return ui.track == VS_LEAD_T ? 43 : 8;
-    case VS_WAVE: return ui.track == VS_DRONE_T ? 16 : 43;
+    case VS_WAVE: if (ui.track) return ui.track == VS_LEAD_T ? 13 : 16; return 22;
+    case VS_RATIO: if (ui.track) return ui.track == VS_LEAD_T ? 26 : 8; return 22;
+    case VS_X1: return ui.track ? 1 : 22;
+    case VS_DUCKCUT: return ui.track == VS_LEAD_T ? 26 : 1;
     default: return 1;
     }
 }
@@ -380,7 +382,7 @@ static void cat_step(int *page, int pages, int d)
     *page = (*page + d + pages) % pages; ui.knob_focus = 4;
 }
 /* the parameter a sound-page entry edits */
-#define SOUND_P(k) ((int)vs_sound_param((unsigned)ui.track, (unsigned)(ui.sound_page * 4 + (k))))
+#define SOUND_P(k) (ui.sound_page * 4 + (k))
 #define PARAM_NAME(t, p) vs_param_label((unsigned)(t), (unsigned)(p))
 
 /* the grid's knobs: DRIVE, CUTOFF, DECAY (the DRONE: RELEASE), TUNE */
@@ -690,6 +692,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
                 scopy(b, "NOTE ", sizeof b); scat(b, nm, sizeof b);
                 if (!vs_running()) vs_trigger_note((unsigned)ui.hold_track, 100, (unsigned)n);
             } else {
+                if (p == VS_WAVE && ui.hold_track == VS_LEAD_T) { vs_ui_notice("ONE TABLE FOR THE WHOLE TRACK", now, 1200); continue; }
                 d = accel(2 + k, d, now);
                 int v = vs_lock_get(st->current, (unsigned)ui.hold_step, (unsigned)ui.hold_track, (unsigned)p);
                 if (v < 0) v = st->param[ui.hold_track][p];
@@ -713,7 +716,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         if (ui.view == VIEW_LFO) {                             /* K1 DEST, K2 RATE, K3 DEPTH, K4 SHAPE */
             uint8_t *l = st->lfo[ui.track][ui.lfo_page];
             int dd = d > 0 ? 1 : -1;
-            if (k == 0) l[0] = (uint8_t)((l[0] + dd + VS_NPARAM + 1) % (VS_NPARAM + 1));
+            if (k == 0) do l[0] = (uint8_t)((l[0] + dd + VS_NPARAM + 1) % (VS_NPARAM + 1)); while (l[0] == VS_WAVE + 1 && ui.track == VS_LEAD_T);   /* not the TABLE */
             else if (k == 1) { int r = l[1] + dd; l[1] = (uint8_t)(r < 0 ? 0 : (r >= VS_LFO_RATES ? VS_LFO_RATES - 1 : r)); }
             else if (k == 2) { int v = l[2] + accel(4, d, now); l[2] = (uint8_t)(v < 0 ? 0 : (v > 127 ? 127 : v)); }
             else l[3] = (uint8_t)((l[3] + dd + VS_LFO_SHAPES) % VS_LFO_SHAPES);
