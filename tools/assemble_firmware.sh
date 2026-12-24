@@ -11,7 +11,7 @@ set -eu
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 OUT=${1:-"$HERE/build/fm1-synth"}
 FM1_OPEN_URL=https://github.com/m-vave/fm1_open.git
-FM1_OPEN_COMMIT=4c7496d   # "Fix Quick Edit display and support JieLi 2.5.3" (V14)
+FM1_OPEN_COMMIT=b108106635303cba1303393f4bb7e387c41e5ded   # V14 as of 2026-12-21
 # python3 on Linux/macOS; plain "python" on Windows runners
 PY=${PYTHON:-$(command -v python3 || command -v python)}
 GIT_CLONE_FLAGS="-c core.autocrlf=false"
