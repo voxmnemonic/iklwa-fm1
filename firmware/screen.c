@@ -30,7 +30,7 @@
 /* Not CUdGEL's: neither firmware loads the other's saves by mistake. */
 #define VS_MAGIC        0x31444e55u   /* "UND1": working copy (A/B) */
 #define VS_PMAGIC       0x50444e55u   /* "UNDP": project slot */
-#define VS_VERSION      1u
+#define VS_VERSION      2u            /* 1: BASS and LEAD had other voices, and there were no bends */
 /* Layout: working copy A/B, then VS_SLOTS project slots. */
 #define VS_PROJ_BASE    (VS_FLASH_BASE + 2u * VS_SLOT_BYTES)
 _Static_assert(GROOVE_SAMPLE_OFFSET + (2u + VS_SLOTS) * 3u * 4096u <= GROOVE_LIBRARY_OFFSET,
@@ -39,8 +39,7 @@ _Static_assert(GROOVE_SAMPLE_OFFSET + (2u + VS_SLOTS) * 3u * 4096u <= GROOVE_LIB
 struct vs_header { uint32_t magic, version, sequence, size, crc; };
 _Static_assert(sizeof(struct vs_header) + sizeof(struct vs_state) <= VS_SLOT_BYTES, "save slot too small");
 
-/* The save/load copy lives in the UI's shared scratch block (the boot fire
- * uses it only before any save can happen). */
+/* The save/load copy */
 #define save_buffer (*(struct vs_state *)vs_scratch)
 _Static_assert(sizeof(struct vs_state) <= VS_SCRATCH_BYTES, "save copy exceeds scratch");
 static uint32_t save_sequence;
@@ -48,7 +47,8 @@ static uint32_t save_sequence;
 /* How much of a save this version and size hold, or 0 for none we know */
 static size_t save_bytes(const struct vs_header *h)
 {
-    return h->version == VS_VERSION && h->size == sizeof(struct vs_state) ? sizeof(struct vs_state) : 0;
+    const size_t n = h->version == VS_VERSION ? sizeof(struct vs_state) : h->version == 1u ? offsetof(struct vs_state, bend) : 0;
+    return h->size == n ? n : 0;
 }
 static int record_read(uint32_t at, uint32_t magic, struct vs_header *h, struct vs_state *s)
 {
@@ -58,6 +58,7 @@ static int record_read(uint32_t at, uint32_t magic, struct vs_header *h, struct 
     if (!bytes) return -1;
     if (fm1_flash_read(at + sizeof *h, s, bytes) != FM1_FLASH_OK) return -1;
     if (vs_crc32(s, bytes) != h->crc) return -1;
+    if (h->version == 1u) vs_state_upgrade(s);
     if (!vs_state_valid(s)) return -1;
     return 0;
 }
@@ -330,6 +331,7 @@ void groove_screen_control(void)
         note[n++] = (char)('0' + level % 10); note[n] = 0;
         vs_ui_notice(note, now, 900);
     }
+    vs_midi_poll();
     vs_ui_update(&in, now);
     leds_update();
     health_check(now);

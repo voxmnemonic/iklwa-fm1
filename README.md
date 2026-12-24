@@ -1,10 +1,10 @@
 # Unnamed (working title)
 
-The synth sibling of [CUdGEL](https://github.com/voxmnemonic/CUdGEL) for the M-VAVE FM-1: BASS, LEAD and DRONE,
+Synth firmware for the M-VAVE FM-1: BASS, LEAD and DRONE,
 a chorus, and the TANK, a feedback reverb with the overdrive inside it. By VoXTECH.
 
-It is CUdGEL's negative: red on black, the same pages on the same buttons. It plays on its own, or takes its clock,
-patterns, moves and ducking from CUdGEL over one USB-C cable.
+Red on black. It plays on its own, or follows a drum machine over MIDI. It pairs with
+[CUdGEL](https://github.com/voxmnemonic/CUdGEL), a separate drum firmware for a second FM-1, whose buttons and pages it shares.
 
 **Early build.** It compiles, passes its tests and runs in the FM-1 emulator. It has not been on a real FM-1 yet.
 

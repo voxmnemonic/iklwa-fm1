@@ -3,3 +3,15 @@
 ## Unreleased (0.1.0)
 
 - First build: BASS, LEAD, DRONE, chorus, the TANK, ducking, and the link from CUdGEL.
+- The TANK is cleaner: bright sounds no longer leave harsh, off-key tones in the tail, and quiet tails are smoother.
+- Held moves (BLOOM, ENTOMB, DROWN, DESCENT) no longer cover the page: the name shows in the top bar. HOME keeps the full effect.
+- Turn a knob and the bottom line says in plain words what it does. HOME now shows which knob is which.
+- Built on M-VAVE's latest SDK (21 December). The sound no longer needs the flash chip while it plays, and TEMPO follows
+  CUdGEL's clock from the main loop, as the SDK asks. It sounds the same.
+- BASS is now three oscillators into a four-pole ladder low-pass, in the style of the Model D. It replaces the FM bass and GRIT.
+- LEAD is now a wavetable synth: ten tables of eight waves. TABLE and SCAN show the waves and where in them each step plays, and
+  a held step can have its own place. Its filter is low, band, high, notch or peak.
+- Pitch bends: hold OCT+ or OCT- to bend a track. Hold a step and tap OCT to bend that step, record bends with REC, or paint them
+  on the new BEND page (SEQ three times). A MIDI pitch wheel works too.
+- The sound pages are in a new order: every track's own pages come first, then FILTER to OUT. Older saves still load, with BASS
+  and LEAD on the new sounds.

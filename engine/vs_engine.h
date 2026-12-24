@@ -29,16 +29,17 @@
 enum { VS_BASS_T, VS_LEAD_T, VS_DRONE_T };
 
 /* ---- Per-track sound parameters (all stored as 0..127), 9 pages of 4.
- * Three tracks share the slots: what pages 1, 2 and 6 mean depends on the track. ---- */
+ * Three tracks share the slots: what the first three pages (and LEAD's last FILTER knob) mean depends on the track. ---- */
 enum vs_param {
-    /* OSC    (DRONE: STACK: SHAPE, TUNE, SPREAD, GLIDE) */ VS_WAVE, VS_TUNE, VS_SUB, VS_GLIDE,
-    /* FM     (LEAD: OSC 2: WAVE 2, PITCH 2, DETUNE, LEVEL 2; DRONE: RATIO, INDEX, DRIFT, FDBK) */
-              VS_RATIO, VS_INDEX, VS_FMDEC, VS_FDBK,
-    /* FILTER */ VS_CUT, VS_RES, VS_ENVAMT, VS_DUCKCUT,
+    /* BASS: OSC 1: WAVE, TUNE, NOISE, GLIDE; LEAD: TABLE: TABLE, TUNE, POSITION, GLIDE;
+     * DRONE: STACK: SHAPE, TUNE, SPREAD, GLIDE */ VS_WAVE, VS_TUNE, VS_SUB, VS_GLIDE,
+    /* BASS: OSC 2: WAVE, PITCH, FINE, LEVEL; LEAD: SCAN: PATH, TRAVEL, ENV>POS, ENV TIME;
+     * DRONE: FM: RATIO, INDEX, DRIFT, FDBK */ VS_RATIO, VS_INDEX, VS_FMDEC, VS_FDBK,
+    /* BASS: OSC 3: WAVE, PITCH, FINE, LEVEL; LEAD: OSC 2: OFFSET, PITCH, FINE, LEVEL;
+     * DRONE: MOTION: RATE, DEPTH, BREATH, SWAY */ VS_X1, VS_X2, VS_X3, VS_X4,
+    /* FILTER (LEAD: TYPE for the last) */ VS_CUT, VS_RES, VS_ENVAMT, VS_DUCKCUT,
     /* F.ENV  */ VS_FATK, VS_FDEC, VS_FSUS, VS_FREL,
     /* AMP    */ VS_ATK, VS_DECAY, VS_SUS, VS_REL,
-    /* GRIT: BITS, RATE, MIX, ACC>CUT (LEAD: FOLD: FOLD, FOLD ENV, FLD ATK, FLD DEC;
-     * DRONE: MOTION: RATE, DEPTH, BREATH, SWAY) */ VS_X1, VS_X2, VS_X3, VS_X4,
     /* DIRT   */ VS_DRIVE, VS_DTYPE, VS_SHAPE, VS_BIAS,
     /* SEND   */ VS_CHO, VS_VRB, VS_DUCK, VS_ACCENT,
     /* OUT    */ VS_LEVEL, VS_PAN, VS_GATE, VS_VEL,
@@ -62,6 +63,12 @@ enum { VS_DK_AUTO, VS_DK_BEAT, VS_DK_TRACK, VS_DK_ANY = VS_DK_TRACK + 8, VS_NDKF
 #define VS_DK_RELS 8
 #define VS_SHAPES 8                 /* the DRONE's stacks */
 
+#define VS_VCOS 6                   /* BASS's waves */
+#define VS_TABLES 10                /* LEAD's wavetables, VS_WAVES waves in each */
+#define VS_WAVES 8
+#define VS_PATHS 5                  /* how its steps travel through one */
+#define VS_FTYPES 5                 /* and its filter's types */
+
 enum vs_dist { VS_D_SOFT, VS_D_HARD, VS_D_FOLD, VS_D_RECT, VS_D_FUZZ, VS_D_RASP, VS_NDIST };
 
 /* Step flags */
@@ -83,7 +90,8 @@ struct vs_song_step { uint8_t pattern, bars; };   /* pattern 0..15, bars 1..64 *
 struct vs_pattern {
     uint8_t steps[VS_TRACKS][VS_MAX_STEPS];
     uint8_t ext[VS_TRACKS][VS_MAX_STEPS];    /* bits 0-4: length in steps - 1 (31: held until the next note);
-                                              * bits 5-7: DRONE stack for this note, 0 = the track's */
+                                              * bits 5-7: DRONE stack for this note, 0 = the track's;
+                                              * BASS and LEAD: the bend on this step, played or not (VS_BEND_*) */
     uint8_t length[VS_TRACKS];     /* 1..64 */
 };
 
@@ -102,6 +110,7 @@ struct vs_state {
     uint8_t song_len, song_on, song_stop;
     uint8_t lfo[VS_TRACKS][2][4];  /* two LFOs a track: DEST (0 off, 1.. sound entry), RATE, DEPTH (64 = 0), SHAPE */
     uint8_t punch[VS_PATTERNS][6]; /* punch-in lane: BLOOM, ENTOMB, DROWN; [row*2 + s/8] bit s%8 = step s of each bar */
+    uint8_t bend[VS_TRACKS][2];    /* since version 2: RANGE 1..24 semitones, SLIDE */
 };
 enum { VS_LINK_CLOCK = 1, VS_LINK_PATTERN = 2, VS_LINK_MOVES = 4 };
 #define VS_SLOTS 16
@@ -156,6 +165,16 @@ unsigned vs_pattern_pending(void);                 /* 0xff when none */
 void vs_record_hit(unsigned track, unsigned accent); /* quantized live record */
 void vs_record_note(unsigned track, unsigned accent, unsigned note);   /* with its note */
 
+/* Pitch bends. By hand: dir -1, 0, 1 takes a track RANGE down or up for as long
+ * as it is held. In the pattern: every step of BASS and LEAD has a level, -3..3:
+ * a semitone, a whole tone, or RANGE. SLIDE is how long the pitch takes. */
+void vs_bend(unsigned track, int dir);
+void vs_midi_bend(unsigned track, int v);          /* MIDI task: -8192..8191 */
+int vs_bend_level(unsigned ext);                   /* a step's ext byte: its level */
+uint8_t vs_bend_ext(unsigned ext, int level);      /* and the byte with another */
+int vs_bend_semis(unsigned track, int level);
+int vs_bend_now(unsigned track);                   /* semitones, Q8 */
+
 /* --- Read-back for the UI --- */
 unsigned vs_track_position(unsigned track);        /* current step index */
 unsigned vs_track_activity(unsigned track);        /* 0..255 envelope for meters */
@@ -167,9 +186,7 @@ VS_AUDIO_CODE void vs_render(int32_t *out_q23, unsigned frames); /* interleaved 
 
 /* --- Text helpers for the UI --- */
 const char *vs_param_name(unsigned p);
-/* The BASS track's synth pages. sound_param maps a page
- * entry (page * 4 + k) to its parameter; sound_page is 0 for a drum track. */
-unsigned vs_sound_param(unsigned track, unsigned entry);
+/* The nine sound pages: page p holds parameters p * 4 .. p * 4 + 3. */
 const char *vs_sound_page(unsigned track, unsigned page);
 const char *vs_param_label(unsigned track, unsigned p);
 const char *vs_shape_name(unsigned shape);
@@ -199,7 +216,14 @@ unsigned vs_curve_read(int8_t out[64]);
 /* Raised around Flash erase/write: the audio side then skips non-RAM setup. */
 void vs_flash_busy(int busy);
 
+/* --- LEAD's wavetable, for the screen --- */
+int vs_wave_point(unsigned pos, unsigned i);       /* the wave at table position pos (0..127), i 0..63 of a turn: -128..127 */
+unsigned vs_scan_step(unsigned pattern, unsigned step);   /* where in the table that step plays, 0..127 */
+unsigned vs_scan_now(void);                        /* where it is right now */
+int vs_vco_point(unsigned wave, unsigned i);       /* a BASS wave, i 0..63 of a turn: -100..100 */
+
 /* --- Persistence helpers --- */
+void vs_state_upgrade(struct vs_state *s);         /* a version 1 save: BASS and LEAD had other voices */
 uint32_t vs_crc32(const void *data, size_t bytes);
 int vs_state_valid(const struct vs_state *s);
 

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Assemble a buildable FM-1 firmware tree: M-VAVE's fm1_open (pinned) with the
-# CUdGEL engine, UI and device glue dropped in.
+# engine, UI and device glue of this firmware dropped in.
 #
 #   tools/assemble_firmware.sh [output-dir]
 #
@@ -11,7 +11,7 @@ set -eu
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 OUT=${1:-"$HERE/build/fm1-synth"}
 FM1_OPEN_URL=https://github.com/m-vave/fm1_open.git
-FM1_OPEN_COMMIT=4c7496d   # "Fix Quick Edit display and support JieLi 2.5.3" (V14)
+FM1_OPEN_COMMIT=b108106635303cba1303393f4bb7e387c41e5ded   # V14 as of 2026-12-21
 # python3 on Linux/macOS; plain "python" on Windows runners
 PY=${PYTHON:-$(command -v python3 || command -v python)}
 GIT_CLONE_FLAGS="-c core.autocrlf=false"
@@ -35,7 +35,7 @@ sed -i 's|#include "../engine/vs_engine.h"|#include "vs_engine.h"|' "$OUT/app/ve
 cp "$HERE/firmware/screen.c" "$OUT/app/screen.c"
 printf '\n/* Panel UI, compiled here for -Oz (see assemble_firmware.sh) */\n#include "velvet/vs_ui_unit.h"\n' >> "$OUT/app/screen.c"
 
-# 3. Audio: render CUdGEL instead of the stock instrument
+# 3. Audio: render the synth instead of the stock instrument
 "$PY" - "$OUT" "$HERE/VERSION" <<'PY'
 import sys, pathlib
 root = pathlib.Path(sys.argv[1])
@@ -57,7 +57,7 @@ patch("app/board/audio.c", [
      "        ++statistics.overruns;\n"
      "        return;\n"
      "    }\n",
-     "    /* CUdGEL renders the instrument; APP mixes external audio.\n"
+     "    /* the synth renders the instrument; APP mixes external audio.\n"
      "     * The stock engine stays linked (Build.ps1 requires it in SRAM) but\n"
      "     * never runs: vs_stock_engine is always 0. */\n"
      "    if (vs_stock_engine) { if (fm1_engine_render(rendered, FM1_BLOCK_FRAMES) != 0) return; }\n"
@@ -76,13 +76,29 @@ patch("app/transfer.c", [
     ("    if (cmd == 1 && n == 2) {\n", "    if (cmd) return r;   /* no stock projects */\n    if (cmd == 1 && n == 2) {\n"),
     ("    if (message[1] == 0x43) {\n", "    if (message[1] == 0x43) goto discard;   /* no DX7 voices */\n    if (0) {\n"),
 ])
+# The stock groovebox's own projects would load at every boot into an engine that
+# never plays. Without that, its storage code (about 6 KB of flash) drops out.
+# Kept: the saved radio settings, which Bluetooth MIDI uses.
+p = root / "app/project.c"
+s = p.read_text(encoding="utf-8")
+head, poll = s[:s.index("void groove_project_poll(void)")], s[s.index("void groove_project_poll(void)"):]
+marks = ["    if (session_pending == 2) {\n", "    if (role_pending == 2) {\n", "    if (settings_dirty && "]
+if any(poll.count(m) != 1 for m in marks): sys.exit("patch failed: project.c: groove_project_poll (fm1_open changed?)")
+a, b, c = (poll.index(m) for m in marks)
+p.write_text(head + poll[:a] + "    restore_pending = 0;   /* no stock projects */\n" + poll[b:c] + "}\n", encoding="utf-8", newline="")
+# Build.ps1 insists on that code, and the SDK's manifest on Build.ps1.
+import hashlib
+ps, mf = root / "sdk/Build.ps1", root / "sdk/manifest.json"
+old = hashlib.sha256(ps.read_bytes()).hexdigest()
+patch("sdk/Build.ps1", [("'groove_tuning_capture','groove_tuning_apply','groove_project_apply_edit')", "'groove_tuning_capture')")])
+patch("sdk/manifest.json", [(old, hashlib.sha256(ps.read_bytes()).hexdigest())])
 # Version and update identity, both from the VERSION file (X.Y.Z):
 #   FM1_RELEASE_VERSION  "V" + X Y Z      0.1.0 -> V10   (Build.ps1 accepts V01..V999)
 #   FM1_UPDATE_PRODUCT   FM-1_85XYYZZ     0.1.0 -> FM-1_8500100
 # Build.ps1 only accepts FM-1_8 + six digits. M-VAVE's own open builds use
 # FM-1_80000NN (V14 = FM-1_8000014) and several community firmwares FM-1_8XXYYZZ
 # (FM-1_801....), CUdGEL the "4" band, and this one "5": installers can then tell it apart
-# from stock and see which CUdGEL version is on the FM-1. See docs/BUILDING.md.
+# from stock and see which version is on the FM-1. See docs/BUILDING.md.
 import re
 ver = pathlib.Path(sys.argv[2]).read_text(encoding='utf-8').strip()
 m = re.fullmatch(r"(\d)\.(\d)\.(\d)", ver)
@@ -100,7 +116,7 @@ print("patched audio.c, midi_router.c, version.h")
 PY
 
 # 4. The stock DX7 factory bank (128 voices, ~10 KB of flash and a 16 KB RAM
-# copy) is never played, since CUdGEL renders the audio. Keep one
+# copy) is never played, since the synth renders the audio. Keep one
 # voice, served for every program, to make room.
 "$PY" - "$OUT" <<'PY'
 import sys, pathlib, re
@@ -117,7 +133,7 @@ while len(out) < 128:                      # the same decoder as fm_factory.c
 voice = out[:128]
 assert all(v < 128 for v in voice)
 (root / "fm_factory.inc").write_text(
-    "/* CUdGEL: the first factory voice only (see assemble_firmware.sh). */\n"
+    "/* The first factory voice only (see assemble_firmware.sh). */\n"
     "static const uint8_t factory_packed[] = {\n    " + ",".join(map(str, voice)) + "\n};\n", encoding="utf-8")
 c = (root / "fm_factory.c").read_text(encoding="utf-8")
 for old, new in [("static uint8_t factory_raw[FM1_FM_PROGRAMS*128];", "static uint8_t factory_raw[128];"),
