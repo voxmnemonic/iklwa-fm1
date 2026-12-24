@@ -141,6 +141,22 @@ int main(void)
         CHECK(st->bend[0][0] == 12 && st->bend[1][1] == 28, "and the bends start as shipped");
         vs_engine_load_defaults(); vs_engine_apply_all();
     }
+    {   /* the tracks' own sounds: last slot of the last track too, a cut save, and nothing else touched */
+        struct vs_sound a = { .name = "MY OWN BASS " }, b; static uint8_t before[sizeof part];
+        vs_param_set(0, VS_CUT, 17); vs_sound_get(0, &a);
+        memcpy(before, part, sizeof part);
+        CHECK(sound_store(0, &b, VS_SND_READ) != 0, "no sound yet");
+        CHECK(sound_store(0, &a, VS_SND_WRITE) == 0 && sound_store(47, &a, VS_SND_WRITE) == 0 && sound_store(48, &a, VS_SND_WRITE) != 0, "sounds save");
+        CHECK(sound_store(47, &b, VS_SND_READ) == 0 && !memcmp(&a, &b, sizeof a), "and come back whole");
+        CHECK(!memcmp(before, part, VS_SND_BASE) && !memcmp(before + GROOVE_LIBRARY_OFFSET, part + GROOVE_LIBRARY_OFFSET, sizeof part - GROOVE_LIBRARY_OFFSET), "projects untouched");
+        for (int cut = 0; cut < 2; ++cut) {
+            fail_after = cut; writes = 0; CHECK(sound_store(0, &a, VS_SND_WRITE) != 0, "a cut save says so"); fail_after = -1;
+            CHECK(sound_store(0, &b, VS_SND_READ) != 0 && sound_store(47, &b, VS_SND_READ) == 0, "its slot is empty, the others stay");
+        }
+        part[VS_SND_BASE + 47 * 4096 + 40] ^= 1; CHECK(sound_store(47, &b, VS_SND_READ) != 0, "a damaged sound is refused");
+        CHECK(sound_store(47, &a, VS_SND_WRITE) == 0 && sound_store(47, &a, VS_SND_ERASE) == 0 && sound_store(47, &b, VS_SND_READ) != 0, "clear");
+        CHECK(project_info(8, nm) == 1, "projects still there");
+    }
     st->song_on = 0; st->link = 7;
     /* MIDI routing */
     vs_device_midi((const uint8_t[]){0xfa}, 1);

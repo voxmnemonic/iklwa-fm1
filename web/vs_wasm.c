@@ -54,6 +54,15 @@ static int web_slot_info(unsigned i, char name[13])
     name[n] = 0;
     return 1;
 }
+/* Each track's own sounds: for this visit only, the page does not keep them */
+static struct vs_sound sounds[VS_TRACKS * VS_SLOTS]; static uint8_t sound_used[VS_TRACKS * VS_SLOTS];
+static int web_sound(unsigned n, struct vs_sound *s, int act)
+{
+    if (n >= VS_TRACKS * VS_SLOTS || (act == VS_SND_READ && !sound_used[n])) return -1;
+    if (act == VS_SND_READ) *s = sounds[n];
+    else { sound_used[n] = act == VS_SND_WRITE; if (sound_used[n]) sounds[n] = *s; }
+    return 0;
+}
 EXPORT uint8_t *vsw_slots_ptr(void) { return (uint8_t *)&slots; }
 EXPORT int vsw_slots_size(void) { return (int)sizeof slots; }
 EXPORT int vsw_slots_dirty(void) { int d = slots_dirty; slots_dirty = 0; return d; }
@@ -61,7 +70,7 @@ EXPORT int vsw_slots_dirty(void) { int d = slots_dirty; slots_dirty = 0; return 
 EXPORT void vsw_init(void)
 {
     vs_engine_init();
-    struct vs_ui_hooks h = { web_save, web_slot_save, web_slot_load, web_slot_erase, web_slot_info };
+    struct vs_ui_hooks h = { web_save, web_slot_save, web_slot_load, web_slot_erase, web_slot_info, web_sound };
     vs_ui_init(&h);
 }
 static void vs_midi_poll(void);

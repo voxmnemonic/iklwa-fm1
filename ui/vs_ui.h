@@ -3,6 +3,7 @@
 #ifndef VS_UI_H
 #define VS_UI_H
 #include <stdint.h>
+struct vs_sound;
 
 /* Same shape as the FM-1 panel read (struct fm1_controls). */
 struct vs_input {
@@ -19,6 +20,7 @@ enum {
     VS_B_GLO, VS_B_HOME, VS_B_SAVE, VS_B_ARP, VS_B_SEQ, VS_B_PLAY, VS_B_REC
 };
 
+enum { VS_SND_READ, VS_SND_WRITE, VS_SND_ERASE };
 /* Platform storage. Project slots 0..VS_SLOTS-1 hold a whole project
  * (kit, patterns, FX, tempo, name). All return 0 on success. */
 struct vs_ui_hooks {
@@ -27,6 +29,7 @@ struct vs_ui_hooks {
     int (*slot_load)(unsigned slot);
     int (*slot_erase)(unsigned slot);
     int (*slot_info)(unsigned slot, char name[13]);  /* 1 used, 0 empty */
+    int (*sound)(unsigned n, struct vs_sound *s, int act);   /* n = track * VS_SLOTS + slot. VS_SND_*; -1 also when empty */
 };
 
 void vs_ui_init(const struct vs_ui_hooks *hooks);
