@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * CUdGEL: panel logic and screens. Platform-neutral. */
+ * IKLwA: panel logic and screens. Platform-neutral. */
 #ifndef VS_UI_H
 #define VS_UI_H
 #include <stdint.h>

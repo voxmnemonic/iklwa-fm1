@@ -7,9 +7,8 @@
  * (the stock DSP is integer-only, and float there hangs the device), so no
  * float or double appears anywhere in this file. Conventions:
  *   signals Q24 (1.0 = 1 << 24), envelopes/decays Q30, gains Q24 or Q16,
- *   phases uint32 (one turn = 2^32). Mapping tables: tools/gen_tables.py. */
+ *   phases uint32 (one turn = 2^32). tools/check_tables.py checks the tables. */
 #include "vs_engine.h"
-#include "vs_tables.h"
 
 #define VS_INLINE static inline __attribute__((always_inline))
 /* One shared copy in RAM instead of an inlined copy at every call site:
@@ -57,7 +56,7 @@ VS_INLINE void zero16(int16_t *p, unsigned n) { for (unsigned i = 0; i < n; ++i)
 /* ------------------------------------------------------------------ */
 /* The sine turn (1024 steps and the first again), the soft-clip and the
  * square-root curves: worked out at boot into RAM, in integers, giving
- * exactly the values tools/gen_tables.py checks. RAM is cheaper than flash
+ * exactly the values tools/check_tables.py checks. RAM is cheaper than flash
  * here (2.5 KB less flash), and the audio code needs no quadrant logic. */
 static int16_t tab_sin_q15[1025];
 static int32_t tab_soft_q24[258];   /* soft(x), x in [0, 4], 256 steps (+1 guard) */
@@ -124,6 +123,10 @@ VS_INLINE int32_t root(int32_t a)                     /* sqrt on 0..1, Q24 */
 static const char *const ratio_text[16] = {
     "0.25", "0.5", "1.0", "1.41", "1.5", "2.0", "2.37", "2.76",
     "3.0", "3.5", "4.2", "5.19", "6.13", "7.0", "9.6", "11.3"
+};
+static const uint32_t tab_ratio_q16[16] = {
+    16384, 32768, 65536, 92406, 98304, 131072, 155320, 180879, 196608, 229376, 275251, 340132,
+    401736, 458752, 629146, 740557
 };
 static const char *const dist_text[VS_NDIST] = { "SOFT", "HARD", "FOLD", "RECT", "FUZZ", "RASP" };
 static const char *const node_text[VS_NNODE] = { "CLEAN", "GRIT", "FOLD", "RUST" };
@@ -227,7 +230,7 @@ static struct vs_coef coef[VS_TRACKS];
 /* Parameter locks: the control loop computes the sound of the next locked
  * steps into a few shared buffers ahead of time; the step that matches plays
  * with it. Nothing is computed in the audio interrupt. */
-#define LOCK_BUFS 4
+#define LOCK_BUFS (2 * VS_TRACKS)                     /* each track: the step sounding, and the next */
 static struct vs_coef lock_coef[LOCK_BUFS];
 static volatile uint32_t lock_tick[VS_TRACKS];
 static volatile int8_t lock_buf[VS_TRACKS] = { -1, -1, -1 };
@@ -510,7 +513,7 @@ VS_CTRL static uint32_t semi_mul(int s)               /* 2^(s/12), Q16, s -36..6
     s += 36;
     return ((uint32_t)semi_q15[s % 12] * 2u << (s / 12)) >> 3;
 }
-/* the cutoff table in RAM for the audio side: tab_svf_g_q16, every 4th step */
+/* tan(pi f / rate), Q16, for the cutoff: every 4th step of 150 Hz to 20.5 kHz. In RAM for the audio side */
 static const uint32_t syn_g[34] VS_AUDIO_DATA = {
     700, 818, 955, 1115, 1302, 1520, 1775, 2073, 2421, 2828, 3302, 3857,
     4506, 5264, 6152, 7191, 8409, 9838, 11519, 13500, 15844, 18632, 21967, 25998,
@@ -722,9 +725,11 @@ VS_CTRL void vs_locks_prepare(void)
             if (l[i].step == pos && l[i].track == t && l[i].param < VS_NPARAM) { pv[l[i].param] = l[i].value; any = 1; }
         lock_buf[t] = -1;
         if (!any || !(p->steps[t][pos] & VS_STEP_ON)) continue;
-        unsigned busy = 0;                                  /* buffers other tracks are waiting on */
-        for (unsigned u = 0; u < VS_TRACKS; ++u)
+        unsigned busy = 0;                                  /* buffers a note is sounding with, or another track waits on */
+        for (unsigned u = 0; u < VS_TRACKS; ++u) {
             if (u != t && lock_buf[u] >= 0 && lock_tick[u] == T) busy |= 1u << lock_buf[u];
+            for (unsigned k = 0; k < LOCK_BUFS; ++k) if (voice[u].vc == &lock_coef[k]) busy |= 1u << k;
+        }
         int b = -1;
         for (unsigned k = 0; k < LOCK_BUFS && b < 0; ++k) { unsigned c = (rr + k) % LOCK_BUFS; if (!(busy >> c & 1u)) b = (int)c; }
         if (b < 0) continue;                                /* more locked tracks than buffers */
@@ -1033,14 +1038,15 @@ VS_CTRL const char *vs_lfo_shape_name(unsigned s) { return lfo_shape_text[s < VS
 static int16_t lfo_out[VS_TRACKS][2], lfo_rnd[VS_TRACKS][2];
 static uint16_t lfo_last[VS_TRACKS][2];
 static uint8_t lfo_was;                               /* tracks the LFOs moved last time */
-static uint32_t lfo_t0, lfo_at, lfo_seed = 0x2545f491u; static int lfo_run;
+static uint64_t lfo_acc; static uint32_t lfo_was_at, lfo_at, lfo_seed = 0x2545f491u; static int lfo_run;
 VS_CTRL int vs_lfo_value(unsigned t, unsigned i) { return t < VS_TRACKS && i < 2 ? lfo_out[t][i] : 0; }
 VS_CTRL void vs_lfo_tick(uint32_t now)
 {
-    if (running != lfo_run) { lfo_run = running; if (running) lfo_t0 = now; }   /* PLAY: in step with the bar */
+    lfo_acc += (uint64_t)(now - lfo_was_at) * st.mparam[VS_M_TEMPO]; lfo_was_at = now;   /* ms x BPM: a new TEMPO goes on from here */
+    if (running != lfo_run) { lfo_run = running; if (running) lfo_acc = 0; }   /* PLAY: in step with the bar */
     if (now - lfo_at < 12u) return;
     lfo_at = now;
-    uint64_t q16 = (uint64_t)(now - lfo_t0) * st.mparam[VS_M_TEMPO] * 4u * 65536u / 60000u;   /* 16ths, Q16 */
+    uint64_t q16 = lfo_acc * 4u * 65536u / 60000u;   /* 16ths, Q16 */
     uint8_t moved = 0;
     for (unsigned t = 0; t < VS_TRACKS; ++t) {
         uint8_t p[VS_NPARAM];

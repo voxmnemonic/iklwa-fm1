@@ -36,7 +36,7 @@ static void start(void)
 int main(void)
 {
     vs_engine_init();
-    vs_mparam_set(VS_M_SWING, 0);
+    vs_mparam_set(VS_M_SWING, 0); vs_mparam_set(VS_M_TEMPO, 90);
 
     /* internal tempo: 90 BPM, a step every 7350 samples */
     start(); run(0, 12);

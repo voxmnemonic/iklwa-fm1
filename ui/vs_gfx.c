@@ -1,15 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * CUdGEL's framebuffer, drawing primitives and bitmap font. */
+ * IKLwA: framebuffer, drawing primitives and bitmap font. */
 #include "vs_gfx.h"
 
-uint8_t vs_fb[VS_W * VS_H] __attribute__((aligned(4)));
-uint8_t vs_scratch[VS_SCRATCH_BYTES] __attribute__((aligned(4)));
-struct vs_crt vs_crt_state = { -40, 0, 0, 0 };
-
-/* CUdGEL's screen in negative: the ink (index 0) is one flat red, and every
- * other color is black. */
-#define VS_CLEAN_RED {214, 0, 6}
-static const uint8_t palette_rgb[VS_NCOLORS][3] = { VS_CLEAN_RED };
+uint8_t vs_fb[VS_STRIDE * VS_H] __attribute__((aligned(4)));
+struct vs_crt vs_crt_state;
 
 /* 5x8 glyphs for ASCII 0x20..0x5F, column-major, bit 0 at the top. */
 static const uint8_t font[64][5];
@@ -65,11 +59,15 @@ int vs_gfx_isin(int phase)
 
 void vs_gfx_clear(uint8_t c)
 {
-    for (int i = 0; i < VS_W * VS_H; ++i) vs_fb[i] = c;
+    for (int i = 0; i < VS_STRIDE * VS_H; ++i) vs_fb[i] = c ? 0xff : 0;
 }
+int vs_gfx_get(int x, int y) { return vs_fb[y * VS_STRIDE + (x >> 3)] >> (x & 7) & 1; }
 void vs_gfx_pixel(int x, int y, uint8_t c)
 {
-    if ((unsigned)x < VS_W && (unsigned)y < VS_H) vs_fb[y * VS_W + x] = c;
+    if ((unsigned)x >= VS_W || (unsigned)y >= VS_H) return;
+    uint8_t *p = &vs_fb[y * VS_STRIDE + (x >> 3)];
+    const int bit = 1 << (x & 7);
+    *p = (uint8_t)(c ? *p | bit : *p & ~bit);
 }
 void vs_gfx_rect(int x, int y, int w, int h, uint8_t c)
 {
@@ -78,9 +76,14 @@ void vs_gfx_rect(int x, int y, int w, int h, uint8_t c)
     if (x + w > VS_W) w = VS_W - x;
     if (y + h > VS_H) h = VS_H - y;
     if (w <= 0 || h <= 0) return;
-    for (int j = 0; j < h; ++j) {
-        uint8_t *p = &vs_fb[(y + j) * VS_W + x];
-        for (int i = 0; i < w; ++i) p[i] = c;
+    const int last = x + w - 1, n = (last >> 3) - (x >> 3);        /* whole bytes in between, the ends masked */
+    unsigned m0 = 0xffu << (x & 7) & 0xffu;
+    const unsigned m1 = 0xffu >> (7 - (last & 7)), v = c ? 0xffu : 0;
+    if (!n) m0 &= m1;
+    for (uint8_t *p = &vs_fb[y * VS_STRIDE + (x >> 3)]; h--; p += VS_STRIDE) {
+        p[0] = (uint8_t)((p[0] & ~m0) | (v & m0));
+        for (int i = 1; i < n; ++i) p[i] = (uint8_t)v;
+        if (n) p[n] = (uint8_t)((p[n] & ~m1) | (v & m1));
     }
 }
 void vs_gfx_hline(int x, int y, int w, uint8_t c) { vs_gfx_rect(x, y, w, 1, c); }
@@ -144,53 +147,23 @@ void vs_gfx_text_center(int cx, int y, const char *s, uint8_t c, int scale)
     vs_gfx_text(cx - vs_gfx_text_width(s, scale) / 2, y, s, c, scale);
 }
 
-/* Row conversion with scanlines (odd rows dimmed), a slow rolling bright
- * band, and an optional flicker frame. */
-static void row_rgb(int y, int idx, int *r, int *g, int *b)
+/* Which color each pixel of a row ends up: 1 = ink. The edge pixel fills in where a shaken row moved away. */
+static int shown(int y, int x)
 {
-    const uint8_t *p = palette_rgb[idx < VS_NCOLORS ? idx : 0];
-    int k = 256;
-    int d = y - vs_crt_state.roll_y; if (d < 0) d = -d;
-    (void)d;                         /* flat: no scanlines, flicker or rolling band */
-    int R = p[0] * k >> 8, G = p[1] * k >> 8, B = p[2] * k >> 8;
-    *r = R > 255 ? 255 : R; *g = G > 255 ? 255 : G; *b = B > 255 ? 255 : B;
-    if (vs_crt_state.invert) {       /* a negative: red and black swap */
-        static const uint8_t red[3] = VS_CLEAN_RED;
-        int black = !*r;
-        *r = black ? red[0] : 0; *g = black ? red[1] : 0; *b = black ? red[2] : 0;
-    }
+    x -= vs_crt_state.shake;
+    return vs_gfx_get(x < 0 ? 0 : x >= VS_W ? VS_W - 1 : x, y) != vs_crt_state.invert;
 }
-
 void vs_gfx_row_rgb565(int y, uint16_t *out)
 {
-    /* palette is tiny: build a per-row LUT once per row */
-    uint16_t lut[VS_NCOLORS];
-    for (int i = 0; i < VS_NCOLORS; ++i) {
-        int r, g, b; row_rgb(y, i, &r, &g, &b);
-        lut[i] = (uint16_t)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
-    }
-    const uint8_t *src = &vs_fb[y * VS_W];
-    int sh = vs_crt_state.shake;
-    for (int x = 0; x < VS_W; ++x) {
-        int sx = x - sh; if (sx < 0) sx = 0; if (sx >= VS_W) sx = VS_W - 1;
-        out[x] = lut[src[sx] < VS_NCOLORS ? src[sx] : 0];
-    }
+    for (int x = 0; x < VS_W; ++x) out[x] = shown(y, x) ? 214 >> 3 << 11 | 6 >> 3 : 0;
 }
 
 #if !defined(__GCC_PI32V2__)   /* host and browser only */
 void vs_gfx_row_rgba(int y, uint8_t *out)
 {
-    uint8_t lut[VS_NCOLORS][3];
-    for (int i = 0; i < VS_NCOLORS; ++i) {
-        int r, g, b; row_rgb(y, i, &r, &g, &b);
-        lut[i][0] = (uint8_t)r; lut[i][1] = (uint8_t)g; lut[i][2] = (uint8_t)b;
-    }
-    const uint8_t *src = &vs_fb[y * VS_W];
-    int sh = vs_crt_state.shake;
-    for (int x = 0; x < VS_W; ++x) {
-        int sx = x - sh; if (sx < 0) sx = 0; if (sx >= VS_W) sx = VS_W - 1;
-        const uint8_t *c = lut[src[sx] < VS_NCOLORS ? src[sx] : 0];
-        out[4 * x] = c[0]; out[4 * x + 1] = c[1]; out[4 * x + 2] = c[2]; out[4 * x + 3] = 255;
+    for (int x = 0; x < VS_W; ++x, out += 4) {
+        const int ink = shown(y, x);
+        out[0] = ink ? 214 : 0; out[1] = 0; out[2] = ink ? 6 : 0; out[3] = 255;
     }
 }
 #endif
