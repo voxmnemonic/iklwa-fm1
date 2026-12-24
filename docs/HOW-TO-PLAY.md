@@ -187,6 +187,24 @@ accents, ALL mixes them. Tap the same key again to undo it, or another key to ad
 loads, **2** saves (so does SAVE again), **3** clears the slot, **4** starts an empty project with the same sounds. When
 something needs confirming, the screen asks you to press again.
 
+### Sounds
+
+<img src="screens/sounds.png" width="240" alt="LEAD's sounds">
+
+Each track also has 16 places for sounds, apart from the projects, so a sound you like can go into any project. On FILES, tap
+the track's **black key** (1-3). **OCT+/-** or the PRESETS knob also moves through the lists: projects, BASS, LEAD, DRONE.
+
+- **K1** picks a place. White key **1** loads it, **2** saves the track's sound there (so does SAVE), **3** clears it.
+- **K3** and **K4** write the name, as for a project.
+- **4 is BACK:** the track as it was when you opened its list. Try as many as you like, playing or stopped.
+- The track's black key again plays it. When stopped, loading plays it too.
+
+The first six places start with a built-in sound. You can save over one; clear the place and the built-in is back. The small
+square marks the one you loaded or saved last.
+
+A sound is everything on the track's ENV pages, its two LFOs, and its bend RANGE and SLIDE. Notes, locks, the effects and the
+mix stay as they are. A sound you load is part of the project, so save the project too if you want it there next time.
+
 **Nothing saves by itself.** After a save or a load, the FM-1 starts up with that project next time.
 
 ## Home (HOME)

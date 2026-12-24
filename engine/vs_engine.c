@@ -806,6 +806,79 @@ static const uint8_t default_kit[VS_TRACKS][VS_NPARAM] = {
       56, 36, 90, 90,   40, 52, 50, 30,   36, 76, 34, 80,   58, 30, 84, 44,   90, 90, 90, 96,   82, 90, 118, 88,
       30, 0, 20, 64,   60, 92, 104, 40,   72, 64, 127, 30 },
 };
+/* The other built-in sounds: a name, the parameters in vs_param order, and one
+ * LFO (DEST as a sound entry + 1, RATE, DEPTH, SHAPE; DEST 0 is off). A track's
+ * first built-in is default_kit's. */
+struct builtin { char name[VS_NAME_LEN]; uint8_t param[VS_NPARAM], lfo[4]; };
+static const char builtin_first[VS_TRACKS][VS_NAME_LEN] = { "LADDER      ", "SYNC BITE   ", "CATACOMB    " };
+static const struct builtin builtins[VS_TRACKS][VS_BUILTIN - 1] = {
+    { /* BASS */
+      { "DEEP SUB    ",
+        { 10, 36, 0, 20,   10, 64, 64, 0,   74, 33, 64, 40,   44, 10, 70, 20,   0, 50, 40, 40,
+          2, 90, 110, 45,   20, 10, 30, 64,   0, 0, 100, 60,   112, 64, 110, 0 },
+        { 0, 3, 64, 0 } },
+      { "ACID RITE   ",
+        { 53, 36, 0, 50,   53, 64, 64, 0,   53, 64, 64, 0,   34, 108, 104, 10,   0, 78, 0, 40,
+          0, 88, 70, 30,   50, 32, 40, 64,   0, 16, 70, 110,   108, 64, 90, 10 },
+        { 0, 3, 64, 0 } },
+      { "REESE       ",
+        { 53, 36, 0, 20,   53, 64, 84, 110,   53, 64, 44, 110,   48, 30, 70, 30,   10, 90, 80, 50,
+          4, 100, 110, 45,   30, 10, 40, 64,   50, 10, 90, 50,   100, 64, 120, 10 },
+        { VS_CUT + 1, 5, 84, 0 } },
+      { "PLUCK       ",
+        { 74, 36, 0, 0,   53, 95, 66, 60,   117, 64, 60, 50,   30, 40, 110, 10,   0, 82, 0, 60,
+          0, 108, 40, 60,   16, 10, 30, 64,   20, 30, 70, 90,   122, 64, 110, 20 },
+        { 0, 3, 64, 0 } },
+      { "FUZZ SLAB   ",
+        { 96, 36, 10, 10,   53, 81, 66, 80,   53, 33, 60, 90,   56, 30, 84, 30,   0, 80, 60, 40,
+          0, 90, 100, 40,   80, 96, 60, 64,   0, 20, 96, 70,   84, 64, 104, 14 },
+        { 0, 3, 64, 0 } },
+    },
+    { /* LEAD */
+      { "CHOIR       ",
+        { 83, 72, 30, 50,   38, 84, 64, 64,   70, 64, 76, 110,   90, 20, 64, 13,   0, 60, 127, 60,
+          30, 90, 118, 84,   8, 10, 20, 64,   100, 100, 60, 40,   122, 64, 127, 40 },
+        { VS_SUB + 1, 6, 84, 0 } },
+      { "GLASS BELL  ",
+        { 109, 90, 20, 0,   115, 78, 64, 64,   64, 95, 64, 40,   110, 10, 64, 13,   0, 60, 60, 60,
+          0, 114, 80, 108,   0, 10, 0, 64,   40, 110, 50, 60,   127, 64, 127, 50 },
+        { 0, 3, 64, 0 } },
+      { "RAZOR       ",
+        { 32, 72, 40, 60,   13, 90, 90, 60,   64, 81, 66, 90,   80, 60, 90, 13,   0, 60, 50, 50,
+          0, 80, 100, 50,   70, 96, 50, 64,   30, 50, 70, 76,   84, 64, 110, 44 },
+        { 0, 3, 64, 0 } },
+      { "ORGAN       ",
+        { 96, 72, 60, 20,   64, 64, 64, 64,   64, 33, 64, 80,   100, 10, 64, 13,   0, 60, 127, 40,
+          4, 60, 127, 44,   20, 10, 20, 64,   90, 70, 70, 30,   96, 64, 120, 30 },
+        { 0, 3, 64, 0 } },
+      { "BROKEN TOY  ",
+        { 122, 72, 10, 0,   90, 110, 90, 50,   80, 64, 70, 60,   76, 70, 64, 38,   0, 86, 64, 60,
+          0, 100, 112, 60,   64, 117, 60, 64,   20, 80, 60, 90,   127, 64, 90, 40 },
+        { 0, 3, 64, 0 } },
+    },
+    { /* DRONE */
+      { "HOLLOW      ",
+        { 24, 36, 70, 90,   24, 30, 40, 10,   30, 60, 20, 60,   66, 20, 74, 30,   100, 90, 100, 96,
+          90, 90, 120, 92,   10, 10, 20, 64,   90, 90, 90, 30,   86, 64, 127, 24 },
+        { 0, 3, 64, 0 } },
+      { "BLACK WIND  ",
+        { 8, 36, 100, 90,   100, 20, 90, 60,   44, 100, 110, 100,   50, 50, 80, 60,   90, 90, 90, 100,
+          90, 90, 118, 96,   10, 10, 20, 64,   40, 110, 100, 20,   92, 64, 127, 24 },
+        { VS_CUT + 1, 7, 96, 0 } },
+      { "RUST CHOIR  ",
+        { 72, 36, 90, 60,   40, 70, 40, 70,   40, 70, 30, 70,   70, 30, 70, 40,   80, 90, 90, 90,
+          70, 90, 118, 88,   60, 117, 60, 64,   60, 80, 100, 40,   72, 64, 127, 40 },
+        { 0, 3, 64, 0 } },
+      { "ENGINE      ",
+        { 88, 18, 80, 60,   24, 90, 60, 90,   20, 90, 20, 50,   52, 40, 90, 60,   40, 90, 80, 90,
+          50, 90, 118, 80,   70, 96, 40, 64,   30, 70, 120, 40,   80, 64, 127, 20 },
+        { 0, 3, 64, 0 } },
+      { "SOFT PAD    ",
+        { 104, 54, 60, 50,   16, 18, 30, 0,   50, 50, 10, 70,   74, 10, 70, 40,   80, 90, 110, 90,
+          76, 90, 118, 90,   0, 10, 20, 64,   110, 100, 90, 30,   90, 64, 127, 30 },
+        { 0, 3, 64, 0 } },
+    },
+};
 static const uint8_t default_master[VS_NMPARAM] = {
     40, 84, 110, 92,     /* chorus */
     100, 78, 92, 46,     /* tank: dense, regen, time, tone */
@@ -902,7 +975,8 @@ VS_CTRL static void load_demo(void)
     }
 }
 
-VS_CTRL static void bend_defaults(struct vs_state *s) { for (unsigned t = 0; t < VS_TRACKS; ++t) { s->bend[t][0] = 12; s->bend[t][1] = t == VS_DRONE_T ? 72 : (uint8_t)(20 + 8 * t); } }
+VS_CTRL static uint8_t bend_slide(unsigned t) { return t == VS_DRONE_T ? 72 : (uint8_t)(20 + 8 * t); }
+VS_CTRL static void bend_defaults(struct vs_state *s) { for (unsigned t = 0; t < VS_TRACKS; ++t) { s->bend[t][0] = 12; s->bend[t][1] = bend_slide(t); } }
 /* The shipped sounds, every pattern empty (length 16), no locks or LFOs */
 VS_CTRL static void kit_defaults(void)
 {
@@ -920,6 +994,31 @@ VS_CTRL static void kit_defaults(void)
     st.link = VS_LINK_CLOCK | VS_LINK_PATTERN | VS_LINK_MOVES;
     for (unsigned q = 0; q < VS_PATTERNS; ++q)
         for (unsigned i = 0; i < VS_LOCKS; ++i) st.lock[q][i].step = 0xff;
+}
+/* ---- one track's sound on its own (the FILES page) ---- */
+VS_CTRL void vs_sound_get(unsigned t, struct vs_sound *s)
+{
+    for (unsigned i = 0; i < VS_NPARAM; ++i) s->param[i] = st.param[t][i];
+    for (unsigned i = 0; i < 8; ++i) s->lfo[i >> 2][i & 3u] = st.lfo[t][i >> 2][i & 3u];
+    s->bend[0] = st.bend[t][0]; s->bend[1] = st.bend[t][1];
+}
+VS_CTRL void vs_sound_set(unsigned t, const struct vs_sound *s)
+{
+    for (unsigned i = 0; i < VS_NPARAM; ++i) st.param[t][i] = s->param[i];
+    for (unsigned i = 0; i < 8; ++i) st.lfo[t][i >> 2][i & 3u] = s->lfo[i >> 2][i & 3u];
+    st.bend[t][0] = s->bend[0]; st.bend[t][1] = s->bend[1];
+    recompute_track(t);
+}
+VS_CTRL int vs_sound_builtin(unsigned t, unsigned i, struct vs_sound *s)
+{
+    if (t >= VS_TRACKS || i >= VS_BUILTIN) return 0;
+    const struct builtin *b = &builtins[t][i ? i - 1u : 0];
+    const char *name = i ? b->name : builtin_first[t]; const uint8_t *p = i ? b->param : default_kit[t];
+    for (unsigned k = 0; k < VS_NAME_LEN; ++k) s->name[k] = name[k];
+    for (unsigned k = 0; k < VS_NPARAM; ++k) s->param[k] = p[k];
+    for (unsigned k = 0; k < 8; ++k) s->lfo[k >> 2][k & 3u] = k < 4 && i ? b->lfo[k] : (k & 3u) == 1 ? 3 : (k & 3u) == 2 ? 64 : 0;
+    s->bend[0] = 12; s->bend[1] = bend_slide(t);
+    return 1;
 }
 VS_CTRL static void set_title(const char *s) { for (unsigned i = 0; i < VS_NAME_LEN; ++i) st.name[i] = *s ? *s++ : ' '; }
 VS_CTRL void vs_engine_load_defaults(void)

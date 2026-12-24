@@ -1038,12 +1038,14 @@ static void draw_files(uint32_t now)
     struct vs_state *s = vs_state();
     static int file_top;
     if (!ui.slots_known) files_refresh();
-    top("FILES", now);
-    /* the project's name, big: K3 moves the box, K4 changes the letter */
+    char head[20]; scopy(head, ui.bank ? vs_track_name(ui.bank - 1u) : "FILES  OCT: SOUNDS", sizeof head);
+    if (ui.bank) scat(head, " SOUNDS", sizeof head);
+    top(head, now);
+    /* the name, the project's or the sound's, big: K3 moves the box, K4 changes the letter */
     vs_gfx_text_bold(4, 22, "NAME", INK, 1);
     for (int i = 0; i < VS_NAME_LEN; ++i) {
         int x = 38 + i * 16, on = i == ui.name_pos;
-        char ch[2] = { s->name[i], 0 };
+        char ch[2] = { file_name()[i], 0 };
         if (on) vs_gfx_rect(x - 1, 19, 15, 22, INK);
         else vs_gfx_hline(x, 40, 13, INK);
         vs_gfx_text_bold(x + 1, 22, ch[0] == ' ' ? (on ? "_" : "") : ch, on ? BG : INK, 2);
@@ -1059,16 +1061,16 @@ static void draw_files(uint32_t now)
         char n[4]; sint(n, i + 1, 2);
         vs_gfx_text_bold(4, y + 6, n, c, 2);
         vs_gfx_text_bold(40, y + 6, ui.slot_used[i] ? ui.slot_name[i] : "- - -", c, 2);
-        if (i == s->slot) vs_gfx_rect(VS_W - 14, y + 10, 6, 6, c);
+        if (i == (ui.bank ? ui.snd_at[ui.bank - 1] - 1 : s->slot)) vs_gfx_rect(VS_W - 14, y + 10, 6, 6, c);
         if (!sel) dotted(0, y + rh - 2, VS_W);
     }
     static const char *const soft[4] = { "1 LOAD", "2 SAVE", "3 CLEAR", "4 NEW" };
     int x = 4;
     for (int k = 0; k < 4; ++k) {
         int armed = ui.confirm_key == k && (int32_t)(ui.confirm_until - now) > 0;
-        x += chip(x, 200, soft[k], armed && ((now / 150u) & 1u), 1) + 4;
+        x += chip(x, 200, k == 3 && ui.bank ? "4 BACK" : soft[k], armed && ((now / 150u) & 1u), 1) + 4;
     }
-    bottom(now, "K1 SLOT  K3 MOVE  K4 LETTER  2 SAVE");
+    bottom(now, "K1 SLOT  K3 MOVE  K4 LETTER  OCT LIST");
 }
 
 /* --- SONG (GLO twice) --- */

@@ -49,6 +49,10 @@ static struct {
     int file_cur, name_pos;
     int confirm_key; uint32_t confirm_until;           /* armed double-press action */
     char slot_name[VS_SLOTS][13]; uint8_t slot_used[VS_SLOTS], slots_known;
+    /* its other three lists: each track's sounds */
+    uint8_t bank, snd_at[VS_TRACKS];                    /* 0 projects, 1-3 a track; the slot + 1 each track's sound came from */
+    char snd_name[VS_NAME_LEN];
+    struct vs_sound was;                                /* the track as it was when its list opened, for BACK */
     /* SCL / ARP: a tap opens BASS / MIXER, held with a step key they edit */
     uint32_t scl_at, arp_at; uint8_t scl_used, arp_used;
     uint32_t edit_at; uint8_t edit_used, keys;          /* a tap of EDIT = KEYS mode */
@@ -265,23 +269,57 @@ static void song_action(int key, uint32_t now)
 /* ---------------- FILES page ---------------- */
 static const char name_chars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-#";
 
+/* One of the open list's sounds: 1 saved, 2 built in, 0 empty */
+static int sound_read(unsigned i, struct vs_sound *s)
+{
+    const unsigned t = ui.bank - 1u;
+    if (ui.hooks.sound && ui.hooks.sound(t * VS_SLOTS + i, s, VS_SND_READ) == 0) return 1;
+    return vs_sound_builtin(t, i, s) ? 2 : 0;
+}
+static void name_copy(char *d, const char *s) { for (int i = 0; i < VS_NAME_LEN; ++i) d[i] = s[i]; }
 static void files_refresh(void)
 {
     for (unsigned i = 0; i < VS_SLOTS; ++i) {
+        if (ui.bank) {
+            struct vs_sound s; char *nm = ui.slot_name[i]; int n = VS_NAME_LEN;
+            if (!(ui.slot_used[i] = (uint8_t)sound_read(i, &s))) n = 0;
+            else name_copy(nm, s.name);
+            while (n && nm[n - 1] == ' ') --n;
+            nm[n] = 0;
+            continue;
+        }
         ui.slot_used[i] = 0; ui.slot_name[i][0] = 0;
         if (ui.hooks.slot_info) ui.slot_used[i] = (uint8_t)(ui.hooks.slot_info(i, ui.slot_name[i]) == 1);
     }
     ui.slots_known = 1;
 }
 
+/* Open a list: 0 the projects, 1-3 a track's sounds */
+static void file_bank(int b)
+{
+    ui.bank = (uint8_t)b; ui.confirm_key = -1; ui.name_pos = 0;
+    ui.file_cur = vs_state()->slot < VS_SLOTS ? vs_state()->slot : 0;
+    if (b) {
+        const int t = b - 1, at = ui.snd_at[t];
+        ui.track = t; ui.file_cur = at ? at - 1 : 0;
+        const char *n = vs_track_name((unsigned)t);
+        for (int i = 0; i < VS_NAME_LEN; ++i) ui.snd_name[i] = *n ? *n++ : ' ';
+        struct vs_sound s;
+        if (at && sound_read((unsigned)at - 1u, &s)) name_copy(ui.snd_name, s.name);
+        vs_sound_get((unsigned)t, &ui.was);
+    }
+    files_refresh();
+}
+static char *file_name(void) { return ui.bank ? ui.snd_name : vs_state()->name; }
+
 static void name_char(int d)
 {
-    struct vs_state *s = vs_state();
+    char *nm = file_name();
     int n = (int)sizeof name_chars - 1, k = 0;
-    while (k < n && name_chars[k] != s->name[ui.name_pos]) ++k;
+    while (k < n && name_chars[k] != nm[ui.name_pos]) ++k;
     if (k >= n) k = 0;
     k = (k + d + n) % n;
-    s->name[ui.name_pos] = name_chars[k];
+    nm[ui.name_pos] = name_chars[k];
 }
 
 static void slot_label(char *b, int slot, int bmax)
@@ -299,17 +337,46 @@ static int confirmed(int key, uint32_t now, const char *ask)
     return 0;
 }
 
-/* 0 LOAD, 1 SAVE, 2 CLEAR, 3 NEW */
+/* 0 LOAD, 1 SAVE, 2 CLEAR, 3 NEW; in a track's sounds 3 is BACK */
 static void file_action(int act, uint32_t now)
 {
     struct vs_state *s = vs_state();
     int slot = ui.file_cur;
     char b[32];
     possess(0, now);
+    if (ui.bank) {
+        const unsigned t = ui.bank - 1u, n = t * VS_SLOTS + (unsigned)slot;
+        const int used = ui.slot_used[slot];
+        uint8_t *at = &ui.snd_at[t];
+        struct vs_sound snd;
+        int r = 0;
+        slot_label(b, slot, sizeof b);
+        if (act == 0) {
+            if (!sound_read((unsigned)slot, &snd)) { vs_ui_notice("EMPTY SLOT", now, 1000); return; }
+            vs_sound_set(t, &snd); name_copy(ui.snd_name, snd.name); *at = (uint8_t)(slot + 1);
+            scopy(b, "LOADED ", sizeof b); scat(b, ui.slot_name[slot], sizeof b);
+        } else if (act == 1) {
+            if (used && (used == 2 || *at != slot + 1) && !confirmed(1, now, "SLOT USED: SAVE AGAIN")) return;
+            vs_sound_get(t, &snd); name_copy(snd.name, ui.snd_name);
+            r = ui.hooks.sound ? ui.hooks.sound(n, &snd, VS_SND_WRITE) : -1;
+            if (r == 0) { *at = (uint8_t)(slot + 1); ui.saved_at = now; scat(b, " SAVED", sizeof b); }
+            else scopy(b, "SAVE FAILED", sizeof b);
+        } else if (act == 2) {
+            if (used != 1) { vs_ui_notice(used ? "BUILT IN: IT STAYS" : "ALREADY EMPTY", now, 1000); return; }
+            if (!confirmed(2, now, "CLEAR SLOT: PRESS AGAIN")) return;
+            r = ui.hooks.sound(n, &snd, VS_SND_ERASE);
+            if (*at == slot + 1) *at = 0;
+            scat(b, r == 0 ? " CLEARED" : " CLEAR FAILED", sizeof b);
+        } else { vs_sound_set(t, &ui.was); *at = 0; scopy(b, "BACK AS IT WAS", sizeof b); }
+        if (act == 0 || act == 3) { if (!vs_running()) vs_trigger(t, 100); }   /* hear it */
+        vs_ui_notice(b, now, 1400);
+        files_refresh();
+        return;
+    }
     if (act == 0) {
         if (!ui.slot_used[slot]) { vs_ui_notice("EMPTY SLOT", now, 1000); return; }
         int r = ui.hooks.slot_load ? ui.hooks.slot_load((unsigned)slot) : -1;
-        if (r == 0) { scopy(b, "LOADED ", sizeof b); scat(b, ui.slot_name[slot], sizeof b); ui.loaded_at = now; }
+        if (r == 0) { scopy(b, "LOADED ", sizeof b); scat(b, ui.slot_name[slot], sizeof b); ui.loaded_at = now; for (int i = 0; i < VS_TRACKS; ++i) ui.snd_at[i] = 0; }
         else scopy(b, "LOAD FAILED", sizeof b);
         vs_ui_notice(b, now, 1400);
     } else if (act == 1) {
@@ -332,6 +399,7 @@ static void file_action(int act, uint32_t now)
         vs_transport(0);
         vs_engine_new_project();
         vs_engine_apply_all();
+        for (int i = 0; i < VS_TRACKS; ++i) ui.snd_at[i] = 0;
         files_refresh();
         vs_ui_notice("NEW PROJECT: EMPTY", now, 1400);
     }
@@ -485,6 +553,11 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         if (press & (1u << VS_B_OCT_DOWN)) vs_octave((unsigned)ui.track, -1);
         press &= ~((1u << VS_B_OCT_UP) | (1u << VS_B_OCT_DOWN));
     }
+    if (ui.view == VIEW_FILE && !(held & (1u << VS_B_EDIT))) {   /* FILES: OCT or the PRESETS knob: projects, then each track's sounds */
+        const int up = (press >> VS_B_OCT_UP & 1u) || in->enc[6] > 0, down = (press >> VS_B_OCT_DOWN & 1u) || in->enc[6] < 0;
+        if (up || down) file_bank((ui.bank + (up ? 1 : VS_TRACKS)) % (VS_TRACKS + 1));
+        press &= ~((1u << VS_B_OCT_UP) | (1u << VS_B_OCT_DOWN));
+    }
     if (ui.view == VIEW_KEY) ui.keys = 1;
     if (ui.view == VIEW_LFO && !(held & (1u << VS_B_EDIT)) && (press & ((1u << VS_B_OCT_UP) | (1u << VS_B_OCT_DOWN)))) {
         ui.lfo_page ^= 1u; ui.knob_focus = 4;
@@ -552,8 +625,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         if (ui.view == VIEW_FILE) file_action(1, now);            /* SAVE again = save slot */
         else {
             ui.view = VIEW_FILE;
-            ui.file_cur = vs_state()->slot < VS_SLOTS ? vs_state()->slot : ui.file_cur;
-            files_refresh();
+            file_bank(0);
         }
     }
 
@@ -585,6 +657,11 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
             continue;
         }
         ui.track = b;
+        if (ui.view == VIEW_FILE) {           /* FILES: its sounds; again: hear it */
+            if (ui.bank == b + 1) vs_trigger((unsigned)b, 100);
+            else file_bank(b + 1);
+            continue;
+        }
         if (ui.keys) { if (!vs_running()) vs_trigger_note((unsigned)b, 100, 0); continue; }   /* KEYS: pick who plays */
         if (ui.live) {
             int acc = (held & (1u << VS_B_LFO)) != 0;
@@ -641,6 +718,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         if (in->enc[4]) { ui.name_pos += in->enc[4] > 0 ? 1 : -1; if (ui.name_pos < 0) ui.name_pos = 0; if (ui.name_pos >= VS_NAME_LEN) ui.name_pos = VS_NAME_LEN - 1; }
         if (in->enc[5]) name_char(in->enc[5] > 0 ? 1 : -1);
         ui.prev_buttons = in->buttons;
+        vs_locks_prepare(); vs_lfo_tick(now);     /* the pattern plays on */
         return;
     }
     /* The mixer and bass pages: K1 picks the track, K2 sets it.

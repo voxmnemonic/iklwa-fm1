@@ -101,6 +101,8 @@ int main(void)
     in.buttons = 0; step(); tap(VS_B_SEQ); in.keys |= 1u << white_keys[4]; step(); tap(VS_B_OCT_UP); shot("bend_step"); in.keys = 0; step();
     tap(VS_B_HOME); tick_ms(2000); shot("home");
     tap(VS_B_SEQ); tap(VS_B_PLAY); tick_ms(3000); shot("stopped");
+    tap(VS_B_SAVE); key(black_keys[1]); for (int i = 0; i < 3; ++i) knob(0, 1);
+    key(white_keys[0]); tick_ms(1600); shot("sounds");
     puts("doc screens written");
     return 0;
 }
