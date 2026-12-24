@@ -44,6 +44,10 @@ static inline __attribute__((always_inline)) int32_t mulq(int32_t a, int32_t b, 
     VS_REG(a); VS_REG(b);
     return (int32_t)(((int64_t)a * b) >> s);
 }
+/* Clear a buffer, in the audio path: the empty asm keeps the compiler from
+ * turning the loop into memset(), whose code is in flash. */
+VS_INLINE void zero32(int32_t *p, unsigned n) { for (unsigned i = 0; i < n; ++i) { p[i] = 0; __asm__ volatile("" ::: "memory"); } }
+VS_INLINE void zero16(int16_t *p, unsigned n) { for (unsigned i = 0; i < n; ++i) { p[i] = 0; __asm__ volatile("" ::: "memory"); } }
 #define MULQ(a, b, s) mulq((int32_t)(a), (int32_t)(b), (s))
 #define K_Q24(x) ((int32_t)((x) * 16777216.0 + 0.5))     /* constant folding only */
 #define K_Q30(x) ((int32_t)((x) * 1073741824.0 + 0.5))
@@ -1119,13 +1123,13 @@ VS_RARE void silence_all(void)
         v->ic1 = v->ic2 = v->dc_x = v->dc_y = 0;
     }
     for (unsigned i = 0; i < 2; ++i) dr_ic[i][0] = dr_ic[i][1] = dr_dcx[i] = dr_dcy[i] = 0;
-    for (unsigned i = 0; i < CHO_SIZE; ++i) cho_buf[i] = 0;
+    zero16(cho_buf, CHO_SIZE);
     for (unsigned k = 0; k < TK_LINES; ++k) {
         tk_lp_s[k] = tk_hp_s[k] = tk_dc[k] = 0;
-        for (unsigned i = 0; i < TK_SIZE; ++i) tk_buf[k][i] = 0;
+        zero16(tk_buf[k], TK_SIZE);
     }
-    for (unsigned k = 0; k < 3; ++k) for (unsigned i = 0; i < 284; ++i) tk_ap_buf[k][i] = 0;
-    for (unsigned i = 0; i < SH_SIZE; ++i) sh_buf[i] = 0;
+    for (unsigned k = 0; k < 3; ++k) zero16(tk_ap_buf[k], 284);
+    zero16(sh_buf, SH_SIZE);
     sh_lp = sh_hp = tk_env = 0; tk_lim = Q24; tk_held = tk_yl = tk_yr = tk_pl = tk_pr = 0;
     master_lp_l = master_lp_r = mdc_xl = mdc_yl = mdc_xr = mdc_yr = 0;
     fx_cho_left = fx_tk_left = master_left = 0;
@@ -1224,7 +1228,8 @@ VS_INLINE struct vs_filt filt_of(struct vs_voice *v, const struct vs_coef *c)
     ci = v->cut_now;
     const unsigned j = (unsigned)ci >> 18;
     const int64_t g0 = syn_g[j], g = g0 + ((((int64_t)syn_g[j + 1] - g0) * ((ci >> 2) & 0xffff)) >> 16);
-    const int64_t den = 65536 + ((g * (g + c->res_k)) >> 16);
+    /* 32 bits (it stays under 2^22): the FM-1 divides 64 by 32 in hardware, 64 by 64 with a routine in flash */
+    const int32_t den = (int32_t)(65536 + ((g * (g + c->res_k)) >> 16));
     const int64_t q1 = ((int64_t)1 << 44) / den;
     struct vs_filt f;
     f.a1 = (int32_t)q1; f.a2 = (int32_t)((g * q1) >> 16); f.a3 = (int32_t)((g * f.a2) >> 16);
@@ -1333,7 +1338,7 @@ VS_SHARED void drone_run(unsigned n)
     const int32_t a_s = v->amp;
     if (!env_run(VS_DRONE_T, v, c, n)) return;
     glide_run(v, c);
-    for (unsigned k = 0; k < n; ++k) xb[k] = xc[k] = 0;
+    zero32(xb, n); zero32(xc, n);
     int32_t me = c->index ? MULQ(c->index, (v->mod_env >> 7) + (Q24 >> 1), 24) : 0;   /* FM.DEC is DRIFT here: a held brightness */
     for (unsigned l = 0; l < 4; ++l) {
         struct vs_layer *y = &lay[l];
@@ -1444,7 +1449,7 @@ VS_SHARED void tank_run(unsigned len, unsigned perf)
         if (perf & VS_PERF_DESCENT) { sink = K_Q24(0.62); rise = 0; }
         if (frozen) sink = 0;
         tk_lfo_ph += m.tk_lfo * nh;
-        for (unsigned k = 0; k < nh; ++k) tl[k] = tr[k] = 0;
+        zero32(tl, nh); zero32(tr, nh);
         int32_t peak = 0;
         for (unsigned l = 0; l < TK_LINES; ++l) {
             int16_t *b = tk_buf[l]; int32_t *o = tv[l];
@@ -1612,7 +1617,7 @@ VS_SHARED void fx_run(int32_t *out, unsigned len, unsigned perf)
     unsigned any = 0;
     for (unsigned i = 0; i < len; ++i) any |= (bus_l[i] | bus_r[i]) != 0;
     if (any) master_left = 8192;
-    if (master_left <= 0) { for (unsigned i = 0; i < 2 * len; ++i) out[i] = 0; return; }
+    if (master_left <= 0) { zero32(out, 2 * len); return; }
     master_left -= (int)len;
     if (m.d.mix) { dirt_run(&m.d, bus_l, len, m.d.drive_q16); dirt_run(&m.d, bus_r, len, m.d.drive_q16); }
     for (unsigned i = 0; i < len; ++i) {
@@ -1695,7 +1700,7 @@ VS_AUDIO_CODE void vs_render(int32_t *out, unsigned frames)
                 }
             }
         }
-        for (unsigned i = 0; i < len; ++i) bus_l[i] = bus_r[i] = bus_cho[i] = bus_vrb[i] = 0;
+        zero32(bus_l, len); zero32(bus_r, len); zero32(bus_cho, len); zero32(bus_vrb, len);
         duck_run(len);
         for (unsigned t = 0; t < VS_TRACKS; ++t) {
             struct vs_voice *v = &voice[t];

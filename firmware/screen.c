@@ -330,6 +330,7 @@ void groove_screen_control(void)
         note[n++] = (char)('0' + level % 10); note[n] = 0;
         vs_ui_notice(note, now, 900);
     }
+    vs_midi_poll();
     vs_ui_update(&in, now);
     leds_update();
     health_check(now);

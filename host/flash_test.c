@@ -132,6 +132,8 @@ int main(void)
         host_ms = 1000u + beat * 451u - 50u;            /* the next fm1_millis() call */
         for (unsigned c = 0; c < 24; ++c) vs_device_midi((const uint8_t[]){0xf8}, 1);
     }
+    CHECK(st->mparam[VS_M_TEMPO] == 90, "but not from the MIDI task");
+    vs_midi_poll();
     CHECK(st->mparam[VS_M_TEMPO] == 133, "MIDI clock sets TEMPO");
     vs_device_midi((const uint8_t[]){0xc2, 2}, 2);
     CHECK(st->current == 2, "Program Change 2 picks pattern 3");

@@ -9,10 +9,18 @@
  *   channel 10, CC 102-105         its SWARM RELAPSE RUPTURE POSSESSED, held: here
  *                                  BLOOM ENTOMB DROWN DESCENT
  *   channels 1-3, notes            play BASS, LEAD, DRONE from a keyboard
- * LINK switches the first three off one by one. */
+ * LINK switches the first three off one by one.
+ * The SDK wants no audio edits in this callback, so TEMPO, which works out
+ * the master sound again, is left for vs_midi_poll() in the control loop. */
 static uint8_t clk_ph, clk_bpm;
 static uint32_t clk_ms;
 static uint8_t link_moves;
+static volatile uint8_t clk_tempo;                        /* a TEMPO to set, 0: none */
+static void vs_midi_poll(void)                            /* control loop */
+{
+    uint8_t b = clk_tempo;
+    if (b) { clk_tempo = 0; vs_mparam_set(VS_M_TEMPO, b); }
+}
 void vs_device_midi(const uint8_t *m, size_t n)
 {
     if (!m || !n) return;
@@ -26,7 +34,7 @@ void vs_device_midi(const uint8_t *m, size_t n)
             uint32_t now = fm1_millis(), d = now - clk_ms;
             clk_ms = now;
             unsigned b = d ? (60000u + d / 2) / d : 0;
-            if (b && b == clk_bpm && b != vs_state()->mparam[VS_M_TEMPO]) vs_mparam_set(VS_M_TEMPO, (int)b);
+            if (b && b == clk_bpm && b != vs_state()->mparam[VS_M_TEMPO]) clk_tempo = (uint8_t)b;
             clk_bpm = (uint8_t)b;                         /* two beats agree before TEMPO moves */
         }
         return;

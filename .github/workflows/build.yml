@@ -19,6 +19,8 @@ env:
   FW_NAME: UNNAMED-FM1.fwsc
   # Largest image that fits the FM-1's app area (see docs/BUILDING.md, "Limits").
   FLASH_LIMIT: 453921
+  # Free heap the FM-1 needs to boot: 117 KB (see docs/BUILDING.md, "Limits").
+  HEAP_MIN: 119808
   JIELI_URL: https://jl-update.oss-cn-shenzhen.aliyuncs.com/2.5.3.exe
   JIELI_SHA256: 399bd518a28e47a7a0394506cebd5bf658748a58cd6b7c02512e24b4b88c5a5e
   INNOEXTRACT_URL: https://constexpr.org/innoextract/files/innoextract-1.9-windows.zip
@@ -92,6 +94,18 @@ jobs:
           if ($LASTEXITCODE) { throw "Build.ps1 failed ($LASTEXITCODE)" }
           Pop-Location
 
+      # The audio interrupt must not need flash (tools/check_audio_ram.py). The
+      # compiler can add such calls by itself, so check what was really linked.
+      - name: Audio path is all in RAM
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force out | Out-Null
+          $dis = Join-Path $env:RUNNER_TEMP 'firmware-disasm.txt'
+          & "$env:FM1_PI32_TOOLCHAIN\bin\llvm-objdump.exe" -d --no-show-raw-insn build/fm1-synth/build/dx7/sdk.elf 2>$null | Set-Content $dis
+          python tools/check_audio_ram.py $dis 2>&1 | Tee-Object -FilePath out/ram-check.txt
+          if ($LASTEXITCODE) { throw 'the audio path is not all in RAM' }
+
       - name: Audio-path cost report
         if: always()
         shell: pwsh
@@ -161,18 +175,14 @@ jobs:
           $r = Get-Content "$b/firmware-report.json" -Raw | ConvertFrom-Json
           $left = [long]$env:FLASH_LIMIT - [long]$r.allocated_image_bytes
           Write-Host "heap: $($r.runtime_heap_bytes) bytes, image: $($r.allocated_image_bytes) bytes, flash left: $left bytes"
+          if ($left -lt 0) { throw "over the flash limit by $(-$left) bytes" }
+          if ([long]$r.runtime_heap_bytes -lt [long]$env:HEAP_MIN) { throw "heap $($r.runtime_heap_bytes) is under the $env:HEAP_MIN the FM-1 needs to boot" }
           & "$env:FM1_PI32_TOOLCHAIN\bin\llvm-nm.exe" --print-size --size-sort "$b/sdk.elf" | Select-Object -Last 45 | ForEach-Object { Write-Host $_ }
           foreach ($f in 'firmware-report.json','build-identity.json','sdk.map') {
             if (Test-Path "$b/$f") { Copy-Item "$b/$f" out/ }
           }
           # fm1_open's third-party terms must ship with every build
           if (Test-Path build/fm1-synth/THIRD_PARTY.md) { Copy-Item build/fm1-synth/THIRD_PARTY.md out/ }
-          # Audio code must run from RAM. List library calls made from it so a
-          # Flash-resident helper (e.g. a soft divide) is easy to spot.
-          if (Test-Path "$b/sdk.map") {
-            $ram = Select-String -Path "$b/sdk.map" -Pattern 'volatile_ram_code.*vs_render' | Select-Object -First 3
-            "vs_render placement: $($ram -join ' | ')" | Tee-Object -FilePath out/ram-check.txt
-          }
           $sha = (Get-FileHash "out/$env:FW_NAME" -Algorithm SHA256).Hash.ToLowerInvariant()
           $size = (Get-Item "out/$env:FW_NAME").Length
           @("### $env:FW_NAME", "", "| | |", "|---|---|", "| SHA-256 | ``$sha`` |", "| Size | $size bytes |", "| Image | $($r.allocated_image_bytes) of $env:FLASH_LIMIT bytes ($left left) |", "| Heap | $($r.runtime_heap_bytes) bytes |") -join "`n" >> $env:GITHUB_STEP_SUMMARY
