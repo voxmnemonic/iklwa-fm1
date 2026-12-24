@@ -76,6 +76,22 @@ patch("app/transfer.c", [
     ("    if (cmd == 1 && n == 2) {\n", "    if (cmd) return r;   /* no stock projects */\n    if (cmd == 1 && n == 2) {\n"),
     ("    if (message[1] == 0x43) {\n", "    if (message[1] == 0x43) goto discard;   /* no DX7 voices */\n    if (0) {\n"),
 ])
+# The stock groovebox's own projects would load at every boot into an engine that
+# never plays. Without that, its storage code (about 6 KB of flash) drops out.
+# Kept: the saved radio settings, which Bluetooth MIDI uses.
+p = root / "app/project.c"
+s = p.read_text(encoding="utf-8")
+head, poll = s[:s.index("void groove_project_poll(void)")], s[s.index("void groove_project_poll(void)"):]
+marks = ["    if (session_pending == 2) {\n", "    if (role_pending == 2) {\n", "    if (settings_dirty && "]
+if any(poll.count(m) != 1 for m in marks): sys.exit("patch failed: project.c: groove_project_poll (fm1_open changed?)")
+a, b, c = (poll.index(m) for m in marks)
+p.write_text(head + poll[:a] + "    restore_pending = 0;   /* no stock projects */\n" + poll[b:c] + "}\n", encoding="utf-8", newline="")
+# Build.ps1 insists on that code, and the SDK's manifest on Build.ps1.
+import hashlib
+ps, mf = root / "sdk/Build.ps1", root / "sdk/manifest.json"
+old = hashlib.sha256(ps.read_bytes()).hexdigest()
+patch("sdk/Build.ps1", [("'groove_tuning_capture','groove_tuning_apply','groove_project_apply_edit')", "'groove_tuning_capture')")])
+patch("sdk/manifest.json", [(old, hashlib.sha256(ps.read_bytes()).hexdigest())])
 # Version and update identity, both from the VERSION file (X.Y.Z):
 #   FM1_RELEASE_VERSION  "V" + X Y Z      0.1.0 -> V10   (Build.ps1 accepts V01..V999)
 #   FM1_UPDATE_PRODUCT   FM-1_85XYYZZ     0.1.0 -> FM-1_8500100
