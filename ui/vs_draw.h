@@ -307,19 +307,24 @@ static const struct icon_op icon_ops[] = {
 static const uint8_t icon_op0[] = { 0, 6, 12, 15, 22 };
 _Static_assert(sizeof icon_ops / sizeof icon_ops[0] == 22 && sizeof icon_op0 == IK_OPS + 1, "icon_op0 out of step with icon_ops");
 
+/* a track's filter response, its cutoff at point cp of 64 */
+static void filter_pts(int t, int cp, int res, int k4, int8_t *o)
+{
+    const int type = t == VS_LEAD_T ? (k4 * VS_FTYPES) >> 7 : 0;
+    for (int i = 0; i < 64; ++i) {
+        int dd = i - cp, a = dd < 0 ? -dd : dd, hump = res * 60 / 127 * 4 / (4 + a), y = 40 + hump;
+        if (type == 0) y -= dd > 0 ? dd * (t ? 5 : 9) : 0;              /* LOW: BASS's is the steeper */
+        else if (type == 1) y -= a * 5;                                 /* BAND */
+        else if (type == 2) y += dd < 0 ? dd * 5 : 0;                   /* HIGH */
+        else if (type == 3) y = 40 - 480 / (4 + a);                     /* NOTCH */
+        else y += hump;                                                 /* PEAK */
+        o[i] = (int8_t)(y < -100 ? -100 : y > 100 ? 100 : y);
+    }
+}
 static void icon_pts(int k, const struct row *r, uint32_t now, int8_t *o)
 {
-    if (k == IK_FILTER) {                       /* the response, swept live by ENV AMT */
-        int cp = r[0].v / 2 + (r[2].v - 64) * (63 - (int)(now / 16u % 64u)) / 128, type = ui.track == VS_LEAD_T ? (r[3].v * VS_FTYPES) >> 7 : 0;
-        for (int i = 0; i < 64; ++i) {
-            int dd = i - cp, a = dd < 0 ? -dd : dd, hump = r[1].v * 60 / 127 * 4 / (4 + a), y = 40 + hump;
-            if (type == 0) y -= dd > 0 ? dd * (ui.track ? 5 : 9) : 0;       /* LOW: BASS's is the steeper */
-            else if (type == 1) y -= a * 5;                                 /* BAND */
-            else if (type == 2) y += dd < 0 ? dd * 5 : 0;                   /* HIGH */
-            else if (type == 3) y = 40 - 480 / (4 + a);                     /* NOTCH */
-            else y += hump;                                                 /* PEAK */
-            o[i] = (int8_t)(y < -100 ? -100 : y > 100 ? 100 : y);
-        }
+    if (k == IK_FILTER) {                       /* swept live by ENV AMT */
+        filter_pts(ui.track, r[0].v / 2 + (r[2].v - 64) * (63 - (int)(now / 16u % 64u)) / 128, r[1].v, r[3].v, o);
         return;
     }
     int P[NP];
@@ -1118,10 +1123,9 @@ static void draw_song(uint32_t now)
 static const char *home_line(uint32_t now)
 {
     if ((int32_t)(ui.seam_until - now) > 0) return "YOU FOUND THE SEAM.";
-    if (ui.knob_focus < 3 && ui.knob_at && now - ui.knob_at < 2500u) {   /* the knob just turned, explained */
-        static const uint8_t p[3] = { VS_M_TDRIVE, VS_M_REGEN, VS_M_SINK };
-        return help_at(HELP_M + p[ui.knob_focus]);
-    }
+    if (ui.knob_focus < 4 && ui.knob_at && now - ui.knob_at < 2500u)     /* the knob just turned, explained */
+        return ui.undertow ? help_at(HELP_M + undertow_p[ui.knob_focus % 3]) : help_sound(ui.track, SOUND_P(ui.knob_focus));
+    if (now - ui.home_at < 2500u) return ui.undertow ? "OCT: BACK TO THE FILTERS" : "OCT: UNDERTOW, THE TANK'S KNOBS";
     if (ui.possessed) return "DOWN. AND DOWN.";
     if (ui.perf & VS_PERF_DROWN) return "UNDER. ALL OF IT.";
     if (ui.perf & VS_PERF_ENTOMB) return "STAY. STAY.";
@@ -1133,52 +1137,26 @@ static const char *home_line(uint32_t now)
     return usher_lines[(now / 4500u * 7u) % (unsigned)N_LINES];
 }
 
-/* Words, wrapped at 19 letters a line and centred between y0 and y1, big if
- * they fit; only the first n letters (n < -9999: all), the rest kept as
- * room so the lines do not move as they are typed. While flip < 260 the
- * letters spin before they settle, like a departures board. */
-static void words(const char *say, int y0, int y1, int n, int flip, uint8_t c)
+/* Her line, on one row. While flip < 260 the letters spin before they
+ * settle, like a departures board. */
+static void words(const char *say, int y, int flip)
 {
-    char ln[8][24]; int len[8] = { 0 }, nl = 0;
-    for (const char *p = say; *p && nl < 8;) {
-        if (*p == ' ' || *p == '\n') { ++p; continue; }
-        int wl = 0;
-        while (p[wl] && p[wl] != ' ' && p[wl] != '\n') ++wl;
-        if (len[nl] && len[nl] + 1 + wl > 19) { if (++nl >= 8) break; }
-        else if (len[nl]) ln[nl][len[nl]++] = ' ';
-        for (int k = 0; k < wl && len[nl] < 23; ++k, --n) ln[nl][len[nl]++] = n > 0 || n < -9999 ? p[k] : ' ';   /* not typed yet: room kept */
-        p += wl;
-    }
-    int lines = nl < 8 ? nl + 1 : 8, scale = lines * 20 <= y1 - y0 ? 2 : 1, lh = scale == 2 ? 20 : 12;
-    int y = y0 + (y1 - y0 - lines * lh) / 2 + 1;
-    for (int i = 0; i < lines; ++i, y += lh) {
-        ln[i][len[i]] = 0;
-        for (int k = 0; k < len[i] && flip < 260; ++k)
-            if (ln[i][k] != ' ' && (int)(vs_gfx_rand() % 260u) > flip) ln[i][k] = (char)('A' + vs_gfx_rand() % 26u);
-        vs_gfx_text_center(VS_W / 2, y, ln[i], c, scale);
+    char ln[41]; int n = 0;
+    for (; say[n] && n < 40; ++n)
+        ln[n] = say[n] <= ' ' ? ' ' : flip < 260 && (int)(vs_gfx_rand() % 260u) > flip ? (char)('A' + vs_gfx_rand() % 26u) : say[n];
+    ln[n] = 0;
+    vs_gfx_text_center(VS_W / 2, y, ln, BG, 1);
+}
+static void oval(int cx, int cy, int rx, int ry, uint8_t c)
+{
+    for (int y = -ry; y <= ry; ++y) {
+        int w = 0; while (w < rx && (w + 1) * (w + 1) * ry * ry + y * y * rx * rx <= rx * rx * ry * ry) ++w;
+        vs_gfx_rect(cx - w, cy + y, 2 * w + 1, 1, c);
     }
 }
-
-/* Her veil: thirty-one lines falling from her head and swaying, round a face
- * that is almost nothing. The kick pushes her under and opens her eyes; the
- * tail in the TANK makes the veil move. */
-static void mourner(int cx, int y0, int y1, uint32_t now)
+/* almost nothing: two lids, a tear from each, a mouth */
+static void her_face(int cx, int hy, uint32_t now)
 {
-    int sink = (int)vs_duck_view(), tide = 40 + (int)vs_tank_view(), hy = y0 + 38 + sink / 20;
-    int away = vs_state()->current == 12;
-    for (int l = -15; l <= 15; ++l) {
-        int a = l < 0 ? -l : l, py = hy - 30 + a * a / 9;
-        for (int y = py; y < y1; ++y) {
-            int d = y - py, spread = l * (d < 40 ? d / 12 : 3 + (d - 40) / 10) / 3;
-            int sway = d > 50 ? vs_gfx_isin(d * 2 - (int)(now / 11u) + l * 9) * (d - 50) / 1500 * tide / 128 : 0;
-            if (a < 12 || y > hy - 20) vs_gfx_hline(cx + l * 3 + spread + sway, y, a > 11 ? 1 : 2, INK);
-        }
-    }
-    for (int y = -29; y <= 29; ++y) {
-        int w = 0; while ((w + 1) * (w + 1) * 841 + y * y * 361 <= 361 * 841) ++w;
-        if (y > -26 && !away) vs_gfx_rect(cx - w, hy + y, 2 * w + 1, 1, BG);
-    }
-    if (away) return;                                         /* pattern 13: turned away */
     for (int e = -1; e <= 1; e += 2) {
         int ex = cx + e * 8;
         for (int i = -5; i <= 5; ++i) {
@@ -1190,6 +1168,43 @@ static void mourner(int cx, int y0, int y1, uint32_t now)
         vs_gfx_rect(ex - 1, hy + 4, 2, fall < 22 ? fall : 22, INK);
     }
     if (ui.possessed) vs_gfx_rect(cx - 4, hy + 15, 9, 11, INK); else vs_gfx_rect(cx - 3, hy + 19, 7, 2, INK);
+}
+/* Her other faces, as CUdGEL's Magic Maker has his */
+static void other_face(int form, int cx, int hy, uint32_t now)
+{
+    if (form == 0) {                                          /* the scream: lit from inside, all hollows */
+        oval(cx, hy + 8, 34, 46, INK);
+        for (int e = -1; e <= 1; e += 2) {
+            oval(cx + e * 14, hy - 6, 9, 7, BG);
+            vs_gfx_rect(cx + e * 14 - 1, hy, 3, 12 + (int)((now / 40u + (unsigned)(e + 1) * 9u) % 26u), BG);
+        }
+        oval(cx, hy + 31, 9, 15 + (int)(vs_gfx_rand() % 4u), BG);
+    } else if (form == 1) {                                   /* the chorus: only her, three times */
+        for (int e = -1; e <= 1; ++e) { oval(cx + e * 42, hy, 21, 31, INK); oval(cx + e * 42, hy, 19, 29, BG); her_face(cx + e * 42, hy, now); }
+    } else if (form == 2) {                                   /* one eye, and it is looking */
+        const int look = vs_gfx_isin((int)(now / 9u)) / 9, lid = (now / 90u) % 11u ? 27 : 3;
+        oval(cx, hy + 6, 58, lid, INK);
+        if (lid > 3) { oval(cx + look, hy + 6, 20, 20, BG); oval(cx + look, hy + 6, 9, ducked() ? 16 : 9, INK); }
+    } else                                                    /* the well: no face, only down */
+        for (int i = 0; i < 7; ++i) { const int q = 54 - i * 9 - (int)(now / 45u % 18u); if (q > 0) oval(cx, hy + 6, q, q * 7 / 8, i & 1 ? BG : INK); }
+}
+
+/* Her veil: thirty-one lines falling from her head and swaying, round a face
+ * that is almost nothing. The kick pushes her under and opens her eyes; the
+ * tail in the TANK makes the veil move. */
+static int mourner(int cx, int y0, int y1, uint32_t now)   /* returns where her face is */
+{
+    int sink = (int)vs_duck_view(), tide = 40 + (int)vs_tank_view(), hy = y0 + 38 + sink / 20;
+    for (int l = -15; l <= 15; ++l) {
+        int a = l < 0 ? -l : l, py = hy - 30 + a * a / 9;
+        for (int y = py; y < y1; ++y) {
+            int d = y - py, spread = l * (d < 40 ? d / 12 : 3 + (d - 40) / 10) / 3;
+            int sway = d > 50 ? vs_gfx_isin(d * 2 - (int)(now / 11u) + l * 9) * (d - 50) / 1500 * tide / 128 : 0;
+            if (a < 12 || y > hy - 20) vs_gfx_hline(cx + l * 3 + spread + sway, y, a > 11 ? 1 : 2, INK);
+        }
+    }
+    if (vs_state()->current != 12) { oval(cx, hy, 19, 29, BG); her_face(cx, hy, now); }   /* pattern 13: turned away */
+    return hy;
 }
 /* --- On HOME the moves take the screen (every other page names them in its
  * header, top()): a red bar with one word, and each its own
@@ -1229,26 +1244,81 @@ static void perf_overlay(uint32_t now)
     vs_gfx_text_bold((VS_W - tw) / 2, y + 7, word, BG, 4);
 }
 
+/* The tracks' filters side by side, the selected one solid. The curve is what
+ * the knobs say; the upright line is where the cutoff is this moment. */
+static void home_filters(void)
+{
+    for (int t = 0; t < VS_TRACKS; ++t) {
+        const uint8_t *p = vs_state()->param[t];
+        const int x0 = t * 81, sel = t == ui.track; const uint8_t c = sel ? BG : INK;
+        int8_t o[64]; filter_pts(t, p[VS_CUT] / 2, p[VS_RES], p[VS_DUCKCUT], o);
+        if (sel) vs_gfx_rect(x0, 163, 78, 44, INK); else vs_gfx_frame(x0, 163, 78, 44, INK);
+        const int at = vs_track_activity((unsigned)t) > 2 ? 2 + (int)vs_cut_now((unsigned)t) * 73 / 127 : -9;
+        for (int x = 2, ly = 0; x < 76; ++x) {
+            const int y = 180 - o[(x - 2) * 63 / 73] * 14 / 100, d = x == 2 ? 0 : ly - y;
+            vs_gfx_rect(x0 + x, d < 0 ? ly : y, 1, (d < 0 ? -d : d) + 2, c);
+            for (int q = y + 3; q < 196; ++q) if ((x >= at && x < at + 2) || bay(x, q) < 4) vs_gfx_pixel(x0 + x, q, c);
+            ly = y;
+        }
+        vs_gfx_text_center(x0 + 39, 198, vs_track_name((unsigned)t), c, 1);
+    }
+}
+
 static void draw_home(uint32_t now)
 {
-    mourner(VS_W / 2, 6, 162, now);
-    vs_gfx_rect(0, 160, VS_W, 48, INK);
+    enum { FLOOR = 148 };                                    /* she has the screen down to here */
+    const uint8_t *mp = vs_state()->mparam;
+    const int cx = VS_W / 2, hy = mourner(cx, 6, FLOOR, now);
+    /* UNDERTOW: how hard the TANK is pushed. She takes it as he takes BLuDGEON:
+     * static in her face, the screen tearing, her other faces breaking through. */
+    const int sink = mp[VS_M_SINK] - 64, over = mp[VS_M_REGEN] - 112, drive = mp[VS_M_NODE] < 32 ? 0 : mp[VS_M_TDRIVE] - 32;   /* 112: 100% */
+    const int rage = (drive > 0 ? drive : 0) + (over > 0 ? over * 8 : 0) + 2 * (sink < 0 ? -sink : sink);
+    int form = -1, edge = 0;
+    if (vs_state()->current != 12) {
+        for (int i = (int)vs_output_peak() / 6 + rage / 4; i > 0; --i) {
+            const int x = (int)(vs_gfx_rand() % 37u) - 18, y = (int)(vs_gfx_rand() % 57u) - 28;
+            if (x * x * 5 + y * y * 2 < 1600) vs_gfx_pixel(cx + x, hy + y, INK);
+        }
+        const uint32_t ph = now % 11000u;                    /* every 11 s one glitches in, holds, and glitches out */
+        if (ph >= 9300u) {
+            const int t = (int)(ph - 9300u);
+            form = (int)((now / 11000u * 7u + 1u) % 4u);
+            edge = t < 280 ? 280 - t : t > 1420 ? t - 1420 : 0;
+            if (edge && (int)(vs_gfx_rand() % 280u) < edge) form = -1;
+        }
+        if (form < 0 && rage > 40 && (int)(vs_gfx_rand() % 900u) < rage - 40) { form = (int)(vs_gfx_rand() & 3u); edge = rage / 2; }
+        if (ui.possessed) { form = 0; edge = vs_gfx_rand() & 3u ? 0 : 200; }   /* DESCENT: the scream holds */
+        if (form >= 0) other_face(form, cx, hy, now);
+    }
+    if (rage > 24) glitch_rows(0, FLOOR, rage / 24, rage / 12);
+    if (edge || (form >= 0 && (vs_gfx_rand() & 3u) == 0)) {  /* tearing: slices thrown wide, a few blocks flipped */
+        glitch_rows(0, FLOOR, 4 + edge / 20, 10 + edge / 6);
+        for (int k = 0; k < 1 + edge / 70; ++k) {
+            const int bx = (int)(vs_gfx_rand() % 200u), by = (int)(vs_gfx_rand() % 136u), bw = 12 + (int)(vs_gfx_rand() % 28u), bh = 2 + (int)(vs_gfx_rand() % 10u);
+            for (int y = by; y < by + bh; ++y) for (int x = bx; x < bx + bw; ++x) { uint8_t *q = &vs_fb[y * VS_W + x]; *q = *q == INK ? BG : INK; }
+        }
+    }
+    vs_crt_state.shake = vs_duck_view() > 220u || rage > 300 ? (int)(vs_gfx_rand() % 3u) - 1 : 0;
+    perf_overlay(now);                                       /* over her, never over the knobs */
+    vs_gfx_rect(0, FLOOR, VS_W, VS_H - FLOOR, BG);
+    vs_gfx_rect(0, FLOOR, VS_W, 13, INK);
     static const char *shown; static uint32_t shown_at;
     const char *say = home_line(now);
     if (say != shown) { shown = say; shown_at = now; }
-    words(say, 162, 206, -99999, now - shown_at < 260u ? (int)(now - shown_at) : 260, BG);
-    /* UNDERTOW along the bottom: the knob turned last is inverted */
-    static const char *const nm[3] = { "K1 DRV", "K2 RGN", "K3 SNK" };
-    static const uint8_t bp[3] = { VS_M_TDRIVE, VS_M_REGEN, VS_M_SINK };
-    perf_overlay(now);                                       /* over her, never over the knobs */
-    vs_gfx_rect(0, 208, VS_W, 32, BG);
-    vs_gfx_text_bold(4, 216, "UNDERTOW", INK, 2);
-    for (int k = 0; k < 3; ++k) {
-        char n[8]; vs_mparam_format(bp[k], n);
-        int x = 122 + k * 40, on = ui.knob_focus == k && now - ui.knob_at < 1500u;
-        if (on) vs_gfx_rect(x - 3, 211, 38, 25, INK);
-        vs_gfx_text(x, 214, nm[k], on ? BG : INK, 1);
-        vs_gfx_text_bold(x, 226, n, on ? BG : INK, 1);
+    words(say, FLOOR + 3, now - shown_at < 260u ? (int)(now - shown_at) : 260);
+    home_filters();
+    /* the knobs: the track's filter, or UNDERTOW; the one turned last is inverted */
+    for (int k = 0; k < 4; ++k) {
+        const int x = k * 60, on = ui.knob_focus == k && now - ui.knob_at < 1500u; const uint8_t c = on ? BG : INK;
+        char v[8] = "TANK", kn[3] = { 'K', (char)('1' + k), 0 };
+        const char *nm = "UNDERTOW";
+        if (!ui.undertow) { nm = vs_param_label((unsigned)ui.track, (unsigned)(VS_CUT + k)); vs_param_format((unsigned)ui.track, (unsigned)(VS_CUT + k), v); }
+        else if (k < 3) { nm = vs_mparam_name(undertow_p[k]); vs_mparam_format(undertow_p[k], v); }
+        else kn[0] = 0;
+        if (on) vs_gfx_rect(x, 210, 59, 30, INK);
+        vs_gfx_text(x + 3, 213, nm, c, 1);
+        vs_gfx_text(x + 3, 227, kn, c, 1);
+        vs_gfx_text_bold(x + (kn[0] ? 19 : 3), 227, v, c, 1);
     }
 }
 

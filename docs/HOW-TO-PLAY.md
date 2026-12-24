@@ -14,7 +14,7 @@ When it starts, press any key to skip the boot screen.
 | **Black keys 4-8** | The DRONE's stack: FIFTH, OCTAVE, MINOR, SUS, DREAD. With a DRONE step held, for that note only |
 | **Black keys 9-11** | The held moves: BLOOM, ENTOMB, DROWN (see [Playing live](#playing-live)) |
 | **White keys** | The 16 steps of the selected track. On some pages they do other jobs, written on the screen |
-| **OCT- / OCT+** | Steps 1-16, 17-32, 33-48 and 49-64. On the ENV, FX and LFO pages they step through the groups. Held, they [bend the pitch](#pitch-bends) |
+| **OCT- / OCT+** | Steps 1-16, 17-32, 33-48 and 49-64. On the ENV, FX and LFO pages they step through the groups, and on HOME they switch the knobs. Held, they [bend the pitch](#pitch-bends) |
 | **Main encoder** | Picks the track. On the ENV and FX pages it turns the pages |
 | **K1-K4** | The four knobs. The screen labels what each one changes, and when you turn one the bottom line says what it does. Turn one quickly and it moves further |
 | **SEQ, ENV, FX, GLO, LFO, ARP, SCL, EDIT, SAVE, HOME** | Open the pages below. A quick tap opens a page; holding the button while you press a key does something else |
@@ -209,10 +209,19 @@ mix stay as they are. A sound you load is part of the project, so save the proje
 
 ## Home (HOME)
 
-<img src="screens/home.png" width="240" alt="The HOME page">
+<img src="screens/home.png" width="240" alt="HOME: the Mourner, the three tracks' filter shapes, and the knobs"> <img src="screens/undertow.png" width="240" alt="HOME with the TANK's knobs"> <img src="screens/face0.png" width="240" alt="Another of her faces glitching in">
 
-The Mourner, full screen. **UNDERTOW** along the bottom puts the TANK's DRIVE, REGEN and SINK on K1-K3. Press HOME again to
-go back.
+The Mourner, and every track's filter. Press HOME again to go back.
+
+**The filters:** black keys 1-3 or the main encoder pick the track. **K1** is its cutoff, **K2** its resonance, **K3** how far the
+filter envelope moves it, and **K4** DUCK>CUT, or on LEAD the filter TYPE. They are the settings of the FILTER page on ENV.
+The three shapes follow the knobs as you turn. While a track sounds, the upright line in its shape shows where the cutoff is at
+that moment, moved by the envelope, LFOs, locks and duck.
+
+**UNDERTOW:** tap **OCT+** or **OCT-** and K1-K3 are the TANK's DRIVE, REGEN and SINK. Tap again for the filters.
+
+Now and then another of her faces glitches through. The harder you push UNDERTOW, the worse she takes it: static in her face, the
+screen tearing, and her other faces breaking through. During DESCENT the scream stays.
 
 ## With a drum machine
 
