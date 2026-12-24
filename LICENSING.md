@@ -1,6 +1,6 @@
 # Licensing
 
-DAGGeR, made from CUdGEL, is free software under the **GNU General Public License, version 3
+IKLwA, made from CUdGEL, is free software under the **GNU General Public License, version 3
 only, with the FM1 SDK linking exception** (`GPL-3.0-only WITH
 GPL-3.0-linking-exception`), the same terms as the M-VAVE fm1_open project it
 is built on. The full text and the exception are in [LICENSE.md](LICENSE.md).

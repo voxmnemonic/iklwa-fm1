@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * DAGGeR: the synth sibling of CUdGEL for the M-VAVE FM-1.
+ * IKLwA: the synth sibling of CUdGEL for the M-VAVE FM-1.
  * BASS, LEAD and DRONE, a chorus, and the TANK: a feedback reverb you play.
  * Portable C (no libc math): builds for the FM-1, the host test harness
  * and the WebAssembly preview. */
