@@ -1,6 +1,6 @@
 #!/bin/sh
 # Assemble a buildable FM-1 firmware tree: M-VAVE's fm1_open (pinned) with the
-# CUdGEL engine, UI and device glue dropped in.
+# engine, UI and device glue of this firmware dropped in.
 #
 #   tools/assemble_firmware.sh [output-dir]
 #
@@ -35,7 +35,7 @@ sed -i 's|#include "../engine/vs_engine.h"|#include "vs_engine.h"|' "$OUT/app/ve
 cp "$HERE/firmware/screen.c" "$OUT/app/screen.c"
 printf '\n/* Panel UI, compiled here for -Oz (see assemble_firmware.sh) */\n#include "velvet/vs_ui_unit.h"\n' >> "$OUT/app/screen.c"
 
-# 3. Audio: render CUdGEL instead of the stock instrument
+# 3. Audio: render the synth instead of the stock instrument
 "$PY" - "$OUT" "$HERE/VERSION" <<'PY'
 import sys, pathlib
 root = pathlib.Path(sys.argv[1])
@@ -57,7 +57,7 @@ patch("app/board/audio.c", [
      "        ++statistics.overruns;\n"
      "        return;\n"
      "    }\n",
-     "    /* CUdGEL renders the instrument; APP mixes external audio.\n"
+     "    /* the synth renders the instrument; APP mixes external audio.\n"
      "     * The stock engine stays linked (Build.ps1 requires it in SRAM) but\n"
      "     * never runs: vs_stock_engine is always 0. */\n"
      "    if (vs_stock_engine) { if (fm1_engine_render(rendered, FM1_BLOCK_FRAMES) != 0) return; }\n"
@@ -82,7 +82,7 @@ patch("app/transfer.c", [
 # Build.ps1 only accepts FM-1_8 + six digits. M-VAVE's own open builds use
 # FM-1_80000NN (V14 = FM-1_8000014) and several community firmwares FM-1_8XXYYZZ
 # (FM-1_801....), CUdGEL the "4" band, and this one "5": installers can then tell it apart
-# from stock and see which CUdGEL version is on the FM-1. See docs/BUILDING.md.
+# from stock and see which version is on the FM-1. See docs/BUILDING.md.
 import re
 ver = pathlib.Path(sys.argv[2]).read_text(encoding='utf-8').strip()
 m = re.fullmatch(r"(\d)\.(\d)\.(\d)", ver)
@@ -100,7 +100,7 @@ print("patched audio.c, midi_router.c, version.h")
 PY
 
 # 4. The stock DX7 factory bank (128 voices, ~10 KB of flash and a 16 KB RAM
-# copy) is never played, since CUdGEL renders the audio. Keep one
+# copy) is never played, since the synth renders the audio. Keep one
 # voice, served for every program, to make room.
 "$PY" - "$OUT" <<'PY'
 import sys, pathlib, re
@@ -117,7 +117,7 @@ while len(out) < 128:                      # the same decoder as fm_factory.c
 voice = out[:128]
 assert all(v < 128 for v in voice)
 (root / "fm_factory.inc").write_text(
-    "/* CUdGEL: the first factory voice only (see assemble_firmware.sh). */\n"
+    "/* The first factory voice only (see assemble_firmware.sh). */\n"
     "static const uint8_t factory_packed[] = {\n    " + ",".join(map(str, voice)) + "\n};\n", encoding="utf-8")
 c = (root / "fm_factory.c").read_text(encoding="utf-8")
 for old, new in [("static uint8_t factory_raw[FM1_FM_PROGRAMS*128];", "static uint8_t factory_raw[128];"),

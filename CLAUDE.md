@@ -1,7 +1,12 @@
-# Unnamed (working title): the synth sibling of CUdGEL
+# Unnamed (working title): synth firmware for the M-VAVE FM-1
 
 Read docs/BUILDING.md first. Vox will name it; the name is on the boot and LINK screens (ui/vs_draw.h), README and CI.
-- Keep it CUdGEL's sibling: same page, same button, same gesture. A new gesture must not mean something else there.
-- What CUdGEL sends over the link is fixed by its docs/HOW-TO-PLAY.md; firmware/vs_midi.h takes it.
+- A separate firmware from CUdGEL (voxmnemonic/CUdGEL, drums), with its own repository, docs, builds and releases. Never
+  change CUdGEL from here. The two still feel alike: same page, same button, same gesture; a new gesture must not mean
+  something else there.
+- What arrives over the link is listed in docs/HOW-TO-PLAY.md (MIDI); firmware/vs_midi.h takes it. CUdGEL sends it, so do
+  not change it on this side alone.
 - Integers only in the audio path; audio code and its tables stay in RAM. Run tools/run_tests.sh for every change.
 - Real compiler: CI only. Quote its flash and heap numbers.
+- `main` is the synth. Branch from it, one change per pull request, with a player-facing line in CHANGELOG.md.
+- Screen or control changed: update docs/HOW-TO-PLAY.md and run tools/doc_screens.sh.
