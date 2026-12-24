@@ -211,8 +211,7 @@ static void step_press(int i, uint32_t held, uint32_t now)
 /* ---------------- Possession (LFO held alone) ---------------- */
 static void possess(int on, uint32_t now)
 {
-    if (on && !ui.possessed) vs_ui_notice("DESCENT", now, 60000);
-    else if (!on && ui.possessed) vs_ui_notice("", now, 0);
+    (void)now;
     ui.possessed = (uint8_t)on;
 }
 

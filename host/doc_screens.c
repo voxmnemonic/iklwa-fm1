@@ -86,9 +86,11 @@ int main(void)
     tap(VS_B_SAVE); knob(0, 1); tick_ms(700); shot("files");
     tap(VS_B_SEQ); key(black_keys[1]);
     in.keys |= 1u << black_keys[8]; hold_for(900); shot("bloom"); in.keys = 0; step(); tick_ms(1200);
-    in.keys |= 1u << black_keys[9]; hold_for(900); tap(VS_B_FX); shot("entomb"); in.keys = 0; step(); tap(VS_B_SEQ); tick_ms(1200);
+    in.keys |= 1u << black_keys[9]; hold_for(900); hold_for(300); shot("entomb"); in.keys = 0; step(); tick_ms(1200);
     in.keys |= 1u << black_keys[10]; hold_for(1500); shot("drown"); in.keys = 0; step(); tick_ms(1500);
     in.buttons |= 1u << VS_B_LFO; hold_for(1200); shot("descent"); in.buttons = 0; step(); tick_ms(600);
+    tap(VS_B_HOME); in.keys |= 1u << black_keys[10]; hold_for(1500); shot("home_drown"); in.keys = 0; step(); knob(1, 1); tick_ms(100); shot("home_knob"); tick_ms(1500);
+    tap(VS_B_SEQ); knob(1, 1); tick_ms(100); shot("grid_knob"); tick_ms(2600);
     tap(VS_B_SEQ); key(black_keys[8]); for (int s = 12; s < 16; ++s) key(white_keys[s]);
     key(black_keys[9]); key(white_keys[7]); key(white_keys[15]); key(black_keys[10]); key(white_keys[4]); tick_ms(900); shot("punch");
     tap(VS_B_SEQ); tap(VS_B_HOME); tick_ms(2000); shot("home");

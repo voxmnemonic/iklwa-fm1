@@ -16,7 +16,7 @@ When it starts, press any key to skip the boot screen.
 | **White keys** | The 16 steps of the selected track. On some pages they do other jobs, written on the screen |
 | **OCT- / OCT+** | Steps 1-16, 17-32, 33-48 and 49-64. On the ENV, FX and LFO pages they step through the groups |
 | **Main encoder** | Picks the track. On the ENV and FX pages it turns the pages |
-| **K1-K4** | The four knobs. The screen labels what each one changes. Turn one quickly and it moves further |
+| **K1-K4** | The four knobs. The screen labels what each one changes, and when you turn one the bottom line says what it does. Turn one quickly and it moves further |
 | **SEQ, ENV, FX, GLO, LFO, ARP, SCL, EDIT, SAVE, HOME** | Open the pages below. A quick tap opens a page; holding the button while you press a key does something else |
 
 ## The grid (SEQ)
@@ -117,6 +117,9 @@ Hold these for as long as you want them:
 | Black 10 | **ENTOMB:** the tail freezes |
 | Black 11 | **DROWN:** the whole mix goes into the TANK |
 | LFO | **DESCENT:** the tail falls by octaves |
+
+While one is held, its name sits in the top bar and the rest of the page stays readable. On HOME she reacts to it, with the
+name across the middle.
 
 **The punch-in lane:** tap **SEQ** on the grid to sequence BLOOM, ENTOMB and DROWN, one bar of each per pattern. Black keys
 9-11 pick the row, white keys set its steps. Tap SEQ again to go back.
