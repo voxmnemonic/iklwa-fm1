@@ -1262,9 +1262,10 @@ static void home_filters(void)
     }
 }
 
+enum { FLOOR = 148 };                                        /* on HOME she has the screen down to here */
+static void home_knobs(uint32_t now);
 static void draw_home(uint32_t now)
 {
-    enum { FLOOR = 148 };                                    /* she has the screen down to here */
     const uint8_t *mp = vs_state()->mparam;
     const int cx = VS_W / 2, hy = mourner(cx, 6, FLOOR, now);
     /* UNDERTOW: how hard the TANK is pushed. She takes it as he takes BLuDGEON:
@@ -1298,6 +1299,10 @@ static void draw_home(uint32_t now)
     }
     vs_crt_state.shake = vs_duck_view() > 220u || rage > 300 ? (int)(vs_gfx_rand() % 3u) - 1 : 0;
     perf_overlay(now);                                       /* over her, never over the knobs */
+    home_knobs(now);
+}
+static void home_knobs(uint32_t now)
+{
     vs_gfx_rect(0, FLOOR, VS_W, VS_H - FLOOR, BG);
     vs_gfx_rect(0, FLOOR, VS_W, 13, INK);
     static const char *shown; static uint32_t shown_at;
@@ -1361,6 +1366,8 @@ void vs_ui_draw(uint32_t now)
     if (run) ui.ever_played = 1;
     hits_update(now);
     if (ui.view == VIEW_BOOT) { draw_boot(now); return; }
+    /* a knob turning on HOME: every other frame is the shapes and knobs alone, so they follow the hand */
+    if (ui.view == VIEW_USHER && (ui.frame & 1u) && now - ui.knob_at < 400u && (int32_t)(ui.knob_at - ui.home_at) > 0) { home_knobs(now); return; }
     vs_gfx_clear(BG);
     switch (ui.view) {
     case VIEW_SEQ: draw_seq(now); break;
