@@ -1202,6 +1202,13 @@ static int weeper(int cx, int y0, int y1, uint32_t now)   /* returns where her f
             if (a < 12 || y > hy - 20) vs_gfx_hline(cx + l * 3 + spread + sway, y, a > 11 ? 1 : 2, INK);
         }
     }
+    if (y1 == VS_H)                                           /* at boot, one fold is an iklwa: long blade, thin neck, shaft */
+        for (int b = 0; b < 84; ++b) {
+            const int d = b + 64, w = b < 50 ? (b < 32 ? b / 7 : (53 - b) / 5) : b > 55;
+            const int x = cx + 1 + vs_gfx_isin(d * 2 - (int)(now / 11u)) * (d - 50) / 1500 * tide / 128;
+            vs_gfx_hline(x - w - 2, y0 + 8 + d, w * 2 + 5, BG);
+            vs_gfx_hline(x - w, y0 + 8 + d, w * 2 + 1, INK);
+        }
     if (vs_state()->current != 12) { oval(cx, hy, 19, 29, BG); her_face(cx, hy, now); }   /* pattern 13: turned away */
     return hy;
 }
