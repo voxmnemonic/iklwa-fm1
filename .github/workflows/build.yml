@@ -1,9 +1,10 @@
 # Builds the synth sibling's firmware (.fwsc) on GitHub's Windows machines, the way
-# CUdGEL's is built. Run it by hand on this branch: the file goes to the
-# 'unnamed-preview' branch. It never touches CUdGEL's branches or releases.
+# CUdGEL's is built. Pull requests get the tests and a full build. Run it by hand
+# on any branch to publish: the file goes to the 'unnamed-preview' branch.
 name: Build firmware
 
 on:
+  pull_request:
   workflow_dispatch:
 
 concurrency:
@@ -182,11 +183,11 @@ jobs:
           path: out/
           if-no-files-found: error
 
-  # A manual run on another branch: its firmware goes to 'unnamed-preview'
-  # (raw.githubusercontent.com serves it), so a build can be tried before merging.
+  # A manual run, on any branch: its firmware goes to 'unnamed-preview', so a
+  # build can be tried before merging.
   preview:
     needs: build
-    if: github.ref == 'refs/heads/claude/unnamed-synth'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: write
