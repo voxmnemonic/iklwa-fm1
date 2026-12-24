@@ -209,9 +209,9 @@ mix stay as they are. A sound you load is part of the project, so save the proje
 
 ## Home (HOME)
 
-<img src="screens/home.png" width="240" alt="HOME: the Mourner, the three tracks' filter shapes, and the knobs"> <img src="screens/face0.png" width="240" alt="Another of her faces glitching in">
+<img src="screens/home.png" width="240" alt="HOME: She Who Weeps, the three tracks' filter shapes, and the knobs"> <img src="screens/face0.png" width="240" alt="Another of her faces glitching in">
 
-The Mourner, and every track's filter. Press HOME again to go back.
+She Who Weeps, and every track's filter. Press HOME again to go back.
 
 **The filters:** black keys 1-3 or the main encoder pick the track. **K1** is its cutoff, **K2** its resonance, **K3** how far the
 filter envelope moves it, and **K4** DUCK>CUT, or on LEAD the filter TYPE. They are the settings of the FILTER page on ENV.

@@ -20,4 +20,4 @@
   and LEAD on the new sounds.
 - HOME now has each track's filter: CUTOFF, RES, ENV AMT and TYPE (or DUCK>CUT) on K1-K4, with all three filter shapes moving as
   you turn. The TANK's DRIVE, REGEN and SINK are on its FX pages only.
-- The Mourner has four other faces that glitch in, and she tears and breaks up the harder you push the TANK.
+- She Who Weeps has four other faces that glitch in, and she tears and breaks up the harder you push the TANK.

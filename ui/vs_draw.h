@@ -226,7 +226,7 @@ static void bottom(uint32_t now, const char *hint)
     }
 }
 
-/* --- The Mourner's words, typed out a letter at a time ---
+/* --- She Who Weeps's words, typed out a letter at a time ---
  * wrap > 0: her line breaks become spaces and the text wraps at that many
  * characters, left-aligned at x (a flourish under a page); wrap == 0: her
  * own line breaks, centered. */
@@ -556,7 +556,7 @@ static void draw_punch(uint32_t now)
     bottom(now, "PUNCH KEY: ROW  KEYS: STEPS");
 }
 
-/* The footer when there is nothing to tell: the Mourner's line,
+/* The footer when there is nothing to tell: She Who Weeps's line,
  * crawling past like a ticker. */
 static void bottom_mm(uint32_t now, int hint_k)
 {
@@ -1119,7 +1119,7 @@ static void draw_song(uint32_t now)
     bottom(now, "1 ADD 2 DEL 3 ON/OFF 4 START");
 }
 
-/* --- HOME: the Mourner --- */
+/* --- HOME: She Who Weeps --- */
 static const char *home_line(uint32_t now)
 {
     if ((int32_t)(ui.seam_until - now) > 0) return "YOU FOUND THE SEAM.";
@@ -1191,7 +1191,7 @@ static void other_face(int form, int cx, int hy, uint32_t now)
 /* Her veil: thirty-one lines falling from her head and swaying, round a face
  * that is almost nothing. The kick pushes her under and opens her eyes; the
  * tail in the TANK makes the veil move. */
-static int mourner(int cx, int y0, int y1, uint32_t now)   /* returns where her face is */
+static int weeper(int cx, int y0, int y1, uint32_t now)   /* returns where her face is */
 {
     int sink = (int)vs_duck_view(), tide = 40 + (int)vs_tank_view(), hy = y0 + 38 + sink / 20;
     for (int l = -15; l <= 15; ++l) {
@@ -1268,7 +1268,7 @@ static void home_knobs(uint32_t now);
 static void draw_home(uint32_t now)
 {
     const uint8_t *mp = vs_state()->mparam;
-    const int cx = VS_W / 2, hy = mourner(cx, 6, FLOOR, now);
+    const int cx = VS_W / 2, hy = weeper(cx, 6, FLOOR, now);
     /* how hard the TANK is pushed, on its FX pages. She takes it as he takes BLuDGEON:
      * static in her face, the screen tearing, her other faces breaking through. */
     const int sink = mp[VS_M_SINK] - 64, over = mp[VS_M_REGEN] - 112, drive = mp[VS_M_NODE] < 32 ? 0 : mp[VS_M_TDRIVE] - 32;   /* 112: 100% */
@@ -1328,7 +1328,7 @@ static void draw_boot(uint32_t now)
 {
     uint32_t t = now - ui.boot_start;
     vs_gfx_clear(BG);
-    mourner(VS_W / 2, 2, VS_H, now);
+    weeper(VS_W / 2, 2, VS_H, now);
     if (t > 700u) {
         int w = vs_gfx_text_bold_width("DAGGeR", 5), rise = t < 1500u ? (int)(1500u - t) / 9 : 0;
         vs_gfx_rect(0, 150 + rise, VS_W, 50, INK);

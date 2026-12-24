@@ -13,7 +13,7 @@ static const uint8_t black_keys[11] = { 1,3,5,8,10,13,15,17,20,22,25 };
 #define N_FX 5
 static const char *const fx_pages[N_FX] = { "CHORUS", "TANK", "NODE", "DUCK", "OUTPUT" };
 
-/* The Mourner's lines: all original. Up to three lines of 23 characters. */
+/* She Who Weeps's lines: all original. Up to three lines of 23 characters. */
 static const char *const usher_lines[] = {
     "THE WATER REMEMBERS\nEVERY NOTE.",
     "SHE WAS SINGING\nBEFORE YOU CAME IN.",
@@ -891,7 +891,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
 /* Drawing                                                             */
 /* ------------------------------------------------------------------ */
 
-/* What the Mourner says now. */
+/* What She Who Weeps says now. */
 static const char *usher_say(uint32_t now, int *speaking)
 {
     struct vs_state *s = vs_state();
