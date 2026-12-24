@@ -97,7 +97,9 @@ int main(void)
     tap(VS_B_SEQ); knob(1, 1); tick_ms(100); shot("grid_knob"); tick_ms(2600);
     tap(VS_B_SEQ); key(black_keys[8]); for (int s = 12; s < 16; ++s) key(white_keys[s]);
     key(black_keys[9]); key(white_keys[7]); key(white_keys[15]); key(black_keys[10]); key(white_keys[4]); tick_ms(900); shot("punch");
-    tap(VS_B_SEQ); tap(VS_B_HOME); tick_ms(2000); shot("home");
+    tap(VS_B_SEQ); key(black_keys[1]); for (int i = 12; i < 14; ++i) key(white_keys[i]); knob(0, -1); key(white_keys[6]); knob(1, 0); in.buttons |= 1u << VS_B_OCT_UP; hold_for(500); tick_ms(1500); shot("bend");
+    in.buttons = 0; step(); tap(VS_B_SEQ); in.keys |= 1u << white_keys[4]; step(); tap(VS_B_OCT_UP); shot("bend_step"); in.keys = 0; step();
+    tap(VS_B_HOME); tick_ms(2000); shot("home");
     tap(VS_B_SEQ); tap(VS_B_PLAY); tick_ms(3000); shot("stopped");
     puts("doc screens written");
     return 0;

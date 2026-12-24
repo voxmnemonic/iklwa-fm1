@@ -5,7 +5,7 @@
 #include "vs_gfx.h"
 #include "../engine/vs_engine.h"
 
-enum { VIEW_BOOT, VIEW_SEQ, VIEW_SOUND, VIEW_FX, VIEW_GLO, VIEW_FILE, VIEW_USHER, VIEW_BASS, VIEW_MIX, VIEW_LFO, VIEW_SONG, VIEW_KEY, VIEW_PUNCH, VIEW_LINK };
+enum { VIEW_BOOT, VIEW_SEQ, VIEW_SOUND, VIEW_FX, VIEW_GLO, VIEW_FILE, VIEW_USHER, VIEW_BASS, VIEW_MIX, VIEW_LFO, VIEW_SONG, VIEW_KEY, VIEW_PUNCH, VIEW_LINK, VIEW_BEND };
 
 static const uint8_t white_keys[16] = { 0,2,4,6,7,9,11,12,14,16,18,19,21,23,24,26 };
 static const uint8_t black_keys[11] = { 1,3,5,8,10,13,15,17,20,22,25 };
@@ -68,6 +68,7 @@ static struct {
     uint8_t pick;                                     /* the entry K1 has picked */
     uint32_t knob_at;                                 /* when a knob last turned */
     uint8_t mix_cur;                                  /* MIXER: 0-2 the tracks, then CHOR, TANK, MAIN */
+    uint32_t oct_at; uint8_t oct; int8_t brush;       /* OCT: 1 down, 2 bending; BEND page: the level the keys paint */
     uint8_t punch_row;                                /* PUNCH page: the row the steps paint */
 } ui;
 
@@ -98,7 +99,7 @@ void vs_ui_init(const struct vs_ui_hooks *hooks)
     ui.track = 0;
     if (hooks) ui.hooks = *hooks;
     ui.boot_start = 0xffffffffu;
-    ui.cr_amount = 4; ui.cr_key = -1;
+    ui.brush = 3; ui.cr_amount = 4; ui.cr_key = -1;
 }
 
 static struct vs_pattern *pat(void) { struct vs_state *s = vs_state(); return &s->pattern[s->current]; }
@@ -153,6 +154,16 @@ static void glo_edit(int k, int d, uint32_t now)
     }
 }
 
+static void bend_text(char *b, int t, int level, int bmax)      /* "+12 ST" */
+{
+    char n[6]; const int s = vs_bend_semis((unsigned)t, level);
+    scopy(b, s > 0 ? "+" : "", bmax); sint(n, s, 1); scat(b, n, bmax); scat(b, " ST", bmax);
+}
+static void bend_notice(int t, int level, uint32_t now)
+{
+    char b[16], n[10]; scopy(b, "BEND ", sizeof b); bend_text(n, t, level, sizeof n); scat(b, n, sizeof b);
+    vs_ui_notice(b, now, 700);
+}
 static void step_press(int i, uint32_t held, uint32_t now)
 {
     struct vs_pattern *p = pat();
@@ -409,14 +420,38 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         if (!press && !kpress) return;
     }
 
+    /* OCT- / OCT+ held bends the track for as long as it is down; a tap, taken
+     * on release, does what OCT does on that page. With a step held, a tap
+     * bends the step. EDIT + OCT is something else. */
+    {   const uint32_t oct = 1u << VS_B_OCT_DOWN | 1u << VS_B_OCT_UP, tap = release & oct;
+        const int up = (press | (in->buttons & oct)) >> VS_B_OCT_UP & 1u;
+        if ((press & oct) && !(held & (1u << VS_B_EDIT))) {
+            if (ui.hold_key >= 0 && ui.hold_track != VS_DRONE_T) {
+                uint8_t *e = &pat()->ext[ui.hold_track][ui.hold_step];
+                int l = vs_bend_level(*e) + (up ? 1 : -1); l = l < -3 ? -3 : l > 3 ? 3 : l;
+                *e = vs_bend_ext(*e, l); ui.hold_edit = 1; bend_notice(ui.hold_track, l, now);
+            } else { ui.oct = 1; ui.oct_at = now; }
+            press &= ~oct;
+        }
+        if (ui.oct == 1 && now - ui.oct_at >= 180u && (held & oct)) { ui.oct = 2; bend_notice(ui.track, up ? 3 : -3, now); }
+        if (tap && !(held & oct)) { if (ui.oct == 1) press |= tap; ui.oct = 0; }
+        const int dir = ui.oct != 2 ? 0 : up ? 1 : -1;
+        vs_bend((unsigned)ui.track, dir);
+        if (dir && ui.live && vs_running() && ui.track != VS_DRONE_T) {      /* REC: the steps going by keep it */
+            uint8_t *e = &pat()->ext[ui.track][vs_track_position((unsigned)ui.track)];
+            *e = vs_bend_ext(*e, dir * 3);
+        }
+    }
     /* --- buttons --- */
     if (press & (1u << VS_B_PLAY)) vs_transport(!vs_running());
     if (press & (1u << VS_B_REC)) {
         ui.live = !ui.live;
         vs_ui_notice(ui.live ? "LIVE: BLACK KEYS PLAY" : "LIVE OFF", now, 1100);
     }
-    if (press & (1u << VS_B_SEQ))                     /* SEQ again: the punch-in lane */
-        ui.view = ui.view == VIEW_SEQ && !(held & (1u << VS_B_EDIT)) ? VIEW_PUNCH : VIEW_SEQ;
+    if (press & (1u << VS_B_SEQ)) {                   /* SEQ again: the punch-in lane, then the bends */
+        ui.view = held & (1u << VS_B_EDIT) ? VIEW_SEQ : ui.view == VIEW_SEQ ? VIEW_PUNCH : ui.view == VIEW_PUNCH ? VIEW_BEND : VIEW_SEQ;
+        ui.knob_focus = 4;
+    }
     /* The sound and FX pages go a category at a time: ENV (or
      * FX) again or OCT+ = the next category, OCT- = the one before. */
     if (press & (1u << VS_B_ENV)) {
@@ -582,6 +617,10 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         else if (ui.view == VIEW_USHER && !(held & (1u << VS_B_HOME))) continue;   /* the room is for watching */
         else if (ui.view == VIEW_BASS && !held) corrupt(i, now);      /* CORRUPT */
         else if (ui.view == VIEW_PUNCH) st->punch[st->current][ui.punch_row * 2 + (i >> 3)] ^= (uint8_t)(1u << (i & 7));
+        else if (ui.view == VIEW_BEND && !held) {             /* a key bends its step, or straightens it */
+            uint8_t *e = &pat()->ext[ui.track][ui.step_page * 16 + i];
+            if (ui.track != VS_DRONE_T) *e = vs_bend_ext(*e, vs_bend_level(*e) == ui.brush ? 0 : ui.brush);
+        }
         else if (ui.keys && !(held & ~(1u << VS_B_LFO))) {   /* KEYS: key i = scale note i */
             int acc = (in->buttons & (1u << VS_B_LFO)) != 0;
             if (acc) ui.lfo_used = 1;
@@ -615,6 +654,14 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         if (in->enc[5]) ui.track = (ui.track + (in->enc[5] > 0 ? 1 : -1) + VS_TRACKS) % VS_TRACKS;
         for (int k = 2; k < 6; ++k) mapped.enc[k] = 0;
         for (int k = 0; k < 4; ++k) if (in->enc[2 + k]) ui.knob_focus = (uint8_t)k;
+    } else
+    if (ui.view == VIEW_BEND) {                   /* K1 the bend the keys paint, K2 RANGE, K3 SLIDE, K4 track */
+        uint8_t *b = st->bend[ui.track]; int e1 = in->enc[2], v;
+        if (e1) { v = ui.brush + (e1 > 0 ? 1 : -1); if (!v) v = e1 > 0 ? 1 : -1; ui.brush = (int8_t)(v < -3 ? -3 : v > 3 ? 3 : v); }
+        if (in->enc[3]) { v = b[0] + (in->enc[3] > 0 ? 1 : -1); b[0] = (uint8_t)(v < 1 ? 1 : v > 24 ? 24 : v); }
+        if (in->enc[4]) { v = b[1] + accel(4, in->enc[4], now); b[1] = (uint8_t)(v < 0 ? 0 : v > 127 ? 127 : v); }
+        if (in->enc[5]) ui.track = (ui.track + (in->enc[5] > 0 ? 1 : -1) + VS_TRACKS) % VS_TRACKS;
+        for (int k = 0; k < 4; ++k) if (in->enc[2 + k]) { ui.knob_focus = (uint8_t)k; mapped.enc[2 + k] = 0; }
     } else
     if (ui.view == VIEW_BASS) {                   /* CORRUPT: K1 track, K2 amount, K3 mode */
         if (in->enc[2]) { ui.track = (ui.track + (in->enc[2] > 0 ? 1 : -1) + VS_TRACKS) % VS_TRACKS; ui.cr_key = -1; }
@@ -808,7 +855,7 @@ void vs_ui_leds(uint8_t out[41])
     for (int i = 0; i < 41; ++i) out[i] = 0;
     out[VS_B_PLAY] = (uint8_t)vs_running();
     out[VS_B_REC] = (uint8_t)ui.live;
-    out[VS_B_SEQ] = ui.view == VIEW_SEQ || ui.view == VIEW_PUNCH;
+    out[VS_B_SEQ] = ui.view == VIEW_SEQ || ui.view == VIEW_PUNCH || ui.view == VIEW_BEND;
     out[VS_B_ENV] = ui.view == VIEW_SOUND;
     out[VS_B_FX] = ui.view == VIEW_FX;
     out[VS_B_GLO] = ui.view == VIEW_GLO || ui.view == VIEW_LINK || (ui.view == VIEW_SONG && (ui.frame & 4u));
@@ -823,6 +870,7 @@ void vs_ui_leds(uint8_t out[41])
     for (int i = 0; i < 16; ++i) {
         int s = ui.step_page * 16 + i;
         int on = s < track_len(ui.track) && (p->steps[ui.track][s] & VS_STEP_ON);
+        if (ui.view == VIEW_BEND) on = ui.track != VS_DRONE_T && vs_bend_level(p->ext[ui.track][s]);
         if (ui.view == VIEW_PUNCH) on = vs_state()->punch[vs_state()->current][ui.punch_row * 2 + (i >> 3)] >> (i & 7) & 1, s = i, pos = vs_lane_now() >> 4;
         if (vs_running() && (int)pos == s) on = !on;
         out[14 + white_keys[i]] = (uint8_t)on;

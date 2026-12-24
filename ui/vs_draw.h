@@ -180,8 +180,12 @@ static const char knob_words[] =
     "ROOT NOTE FOR ALL TRACKS\0"
     "WHICH NOTES THE KEYS PLAY\0"
     "MOVES THIS TRACK BY OCTAVES\0"
-    "WHICH TRACK THE KEYS PLAY\0";
-enum { HELP_M = 50, HELP_LFO = 74, HELP_KEY = 78 };
+    "WHICH TRACK THE KEYS PLAY\0"
+    /* 82: BEND */
+    "THE BEND THE WHITE KEYS PAINT\0"
+    "HOW FAR A HELD OCT KEY BENDS\0"
+    "HOW LONG THE PITCH TAKES\0";
+enum { HELP_M = 50, HELP_LFO = 74, HELP_KEY = 78, HELP_BEND = 82 };
 static const char *help_at(int i) { const char *p = knob_words; while (i--) while (*p++) { } return p; }
 static const char *help_sound(int t, int p)
 {
@@ -201,6 +205,7 @@ static const char *knob_help(void)
     case VIEW_GLO: return help_at(HELP_M + VS_M_TEMPO + k);
     case VIEW_LFO: return help_at(HELP_LFO + k);
     case VIEW_KEY: return help_at(HELP_KEY + k);
+    case VIEW_BEND: return k < 3 ? help_at(HELP_BEND + k) : 0;
     default: return 0;
     }
 }
@@ -488,6 +493,10 @@ static void draw_seq(uint32_t now)
             frame2(x, y, cw, ch, INK);
         }
     marks:
+        if (t != VS_DRONE_T && (p->ext[t][st] >> 5)) {                                              /* a bend: which way, and how far */
+            const int bl = vs_bend_level(p->ext[t][st]) * 4;
+            thick(x + 5, y + 16 + bl / 2, x + 20, y + 16 - bl / 2, (v & VS_STEP_ON) || covered(p, t, st, len) ? BG : INK);
+        }
         if (vs_running() && (int)pos == st) vs_gfx_rect(x + cw / 2 - 6, y + ch + 3, 13, 3, INK);   /* playhead */
         if (ui.hold_key >= 0 && ui.hold_track == t && ui.hold_step == st) {                       /* the held step */
             vs_gfx_frame(x - 3, y - 3, cw + 6, ch + 6, INK); vs_gfx_frame(x - 2, y - 2, cw + 4, ch + 4, INK);
@@ -509,7 +518,7 @@ static void draw_seq(uint32_t now)
         const char *l1 = 0, *l2 = 0;
         if (ui.prev_buttons >> VS_B_EDIT & 1u) { l1 = "EDIT +  OCT-: CLEAR TRACK"; l2 = "SEQ: CLEAR ALL  OCT+: COPY  BLACK: MUTE"; }
         else if (ui.prev_buttons >> VS_B_ARP & 1u) { l1 = "ARP +  STEP: RATCHET"; l2 = "BLACK KEY: SOLO (AGAIN: UNSOLO)"; }
-        else if (ui.hold_key >= 0) { l1 = "TAP OTHER STEPS: PASTE THIS ONE"; l2 = t == VS_DRONE_T ? "K4 NOTE  MAIN: LENGTH  BLACK: STACK" : "KNOBS: LOCK  K4: NOTE  MAIN: LENGTH"; }
+        else if (ui.hold_key >= 0) { l1 = "TAP OTHER STEPS: PASTE THIS ONE"; l2 = t == VS_DRONE_T ? "K4 NOTE  MAIN: LENGTH  BLACK: STACK" : "KNOBS LOCK  K4 NOTE  MAIN LEN  OCT BEND"; }
         if (l1) {
             vs_gfx_rect(0, 196, VS_W, 28, INK);
             vs_gfx_text_center(VS_W / 2, 200, l1, BG, 1);
@@ -765,6 +774,30 @@ static void draw_fx(uint32_t now)
         frame2(8, 66, 224, 40, INK);
         for (int x = 0; x < pk; ++x) for (int y = 70; y < 102; ++y) if (x < 150 || bay(x, y) < 26 - x / 10) vs_gfx_pixel(8 + x, y, INK);
     }
+}
+/* --- BEND (SEQ three times): each step's bend, and the pitch sliding between them --- */
+static void draw_bend(uint32_t now)
+{
+    struct vs_state *s = vs_state();
+    const struct vs_pattern *p = pat();
+    const int t = ui.track, drone = t == VS_DRONE_T, range = s->bend[t][0];
+    struct row r[4] = { { "BEND", "", (ui.brush + 3), 6, 0 }, { "RANGE", "", range, 24, 0 }, { "SLIDE", "", s->bend[t][1], 127, 0 }, { "TRACK", "", t, 2, 0 } };
+    bend_text(r[0].value, t, ui.brush, sizeof r[0].value); bend_text(r[1].value, t, 3, sizeof r[1].value);
+    sint(r[2].value, s->bend[t][1], 1); scopy(r[3].value, vs_track_name((unsigned)t), sizeof r[3].value);
+    const char *h = knob_help();
+    picture_page("PITCH BENDS", "BEND", 0, 1, r, h ? h : drone ? "HOLD OCT+ OR OCT- TO BEND IT" : "WHITE KEYS: BEND A STEP  HOLD OCT: PLAY", now);
+    dotted(0, 85, VS_W);
+    for (int i = 0; i < 16 && !drone; ++i) {
+        const int k = ui.step_page * 16 + i, x = i * 15;
+        if (k >= track_len(t)) break;
+        const int y = 84 - vs_bend_level(p->ext[t][k]) * 10;
+        vs_gfx_rect(x + 1, y < 84 ? y : 85, 13, y < 84 ? 85 - y : y - 84, INK);
+        vs_gfx_rect(x + 1, y, 13, 3, INK);
+        if (p->steps[t][k] & VS_STEP_ON) vs_gfx_rect(x + 5, 53, 5, 3, INK);                  /* the notes, along the top */
+        if (vs_running() && (int)vs_track_position((unsigned)t) == k) vs_gfx_rect(x + 1, 116, 13, 3, INK);
+    }
+    const int y = 84 - vs_bend_now((unsigned)t) * 30 / (range << 8);                         /* the pitch now */
+    if (y != 84) for (int x = 0; x < VS_W; x += 6) vs_gfx_rect(x, y < 52 ? 52 : y > 115 ? 115 : y, 3, 2, INK);
 }
 /* --- LINK (GLO twice): what it takes from CUdGEL --- */
 static void draw_link(uint32_t now)
@@ -1272,6 +1305,7 @@ void vs_ui_draw(uint32_t now)
     case VIEW_KEY: draw_key(now); break;
     case VIEW_LINK: draw_link(now); break;
     case VIEW_PUNCH: draw_punch(now); break;
+    case VIEW_BEND: draw_bend(now); break;
     default: draw_glo(now); break;
     }
 }

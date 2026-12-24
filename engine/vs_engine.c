@@ -217,6 +217,8 @@ static int16_t wt[VS_WAVES][WT_LEN];
 static const uint16_t wt_at[5] VS_AUDIO_DATA = { 0, 129, 258, 323, 356 };
 static int wt_built = -1;
 #define WT_TOP (((VS_WAVES - 1) << 16) - 1)
+static int32_t bend_q16[VS_TRACKS]; static uint32_t bend_mul[VS_TRACKS];   /* the bends now: semitones, and as a factor, Q18 */
+static volatile int8_t bend_hand[VS_TRACKS], bend_step[VS_TRACKS]; static volatile int16_t bend_midi[VS_TRACKS];
 static int32_t scan_pos; static volatile int scan_path_now;         /* LEAD: where it reads, Q16; how far along its PATH, Q8 */
 static volatile uint8_t scan_view;
 
@@ -836,6 +838,10 @@ static const uint8_t demo_shapes[][2] = {
     { 0x03, 0 }, { 0x13, 0 }, { 0x15, 8 }, { 0x21, 0 }, { 0x26, 16 }, { 0x24, 24 }, { 0x31, 0 }, { 0x35, 16 },
     { 0x43, 0 }, { 0x44, 16 }, { 0x45, 24 }, { 0x53, 0 }, { 0x54, 8 }, { 0x56, 16 }, { 0x51, 24 },
     { 0x63, 0 }, { 0x67, 8 }, { 0x71, 0 }, { 0x76, 16 }, { 0x75, 24 } };
+/* the bends: pattern << 1 | (0 BASS, 1 LEAD), step, level (4-6: -1 to -3) */
+static const uint8_t demo_bends[][3] = {
+    { 1, 14, 4 }, { 2, 15, 6 }, { 5, 13, 2 }, { 7, 14, 3 }, { 7, 15, 3 }, { 9, 3, 4 }, { 12, 14, 6 }, { 12, 15, 6 }, { 13, 15, 3 },
+    { 15, 13, 4 }, { 15, 14, 5 }, { 15, 15, 5 } };
 /* the locks: pattern << 3 | track, step, parameter, value */
 #define DL(q, t, s, p, v) { (q) << 3 | (t), s, p, v }
 static const uint8_t demo_locks[][4] = {
@@ -879,6 +885,10 @@ VS_CTRL static void load_demo(void)
         uint8_t *e = &st.pattern[demo_shapes[i][0] >> 4].ext[VS_DRONE_T][demo_shapes[i][1]];
         *e = (uint8_t)((*e & 31u) | (demo_shapes[i][0] & 15u) << 5);
     }
+    for (unsigned i = 0; i < sizeof demo_bends / sizeof demo_bends[0]; ++i) {
+        const uint8_t *b = demo_bends[i];
+        st.pattern[b[0] >> 1].ext[b[0] & 1u][b[1]] |= (uint8_t)(b[2] << 5);
+    }
     uint8_t used[8] = { 0 };
     for (unsigned i = 0; i < sizeof demo_locks / sizeof demo_locks[0]; ++i) {
         const uint8_t *l = demo_locks[i];
@@ -892,6 +902,7 @@ VS_CTRL static void load_demo(void)
     }
 }
 
+VS_CTRL static void bend_defaults(struct vs_state *s) { for (unsigned t = 0; t < VS_TRACKS; ++t) { s->bend[t][0] = 12; s->bend[t][1] = t == VS_DRONE_T ? 72 : (uint8_t)(20 + 8 * t); } }
 /* The shipped sounds, every pattern empty (length 16), no locks or LFOs */
 VS_CTRL static void kit_defaults(void)
 {
@@ -904,6 +915,7 @@ VS_CTRL static void kit_defaults(void)
     for (unsigned p = 0; p < VS_NMPARAM; ++p) st.mparam[p] = default_master[p];
     for (unsigned t = 0; t < VS_TRACKS; ++t)
         for (unsigned i = 0; i < 2; ++i) { st.lfo[t][i][1] = 3; st.lfo[t][i][2] = 64; }
+    bend_defaults(&st);
     st.slot = 0xff;
     st.link = VS_LINK_CLOCK | VS_LINK_PATTERN | VS_LINK_MOVES;
     for (unsigned q = 0; q < VS_PATTERNS; ++q)
@@ -1043,6 +1055,10 @@ VS_CTRL static void ring_push(struct vs_ring *r, unsigned t, unsigned v, unsigne
 VS_CTRL void vs_trigger(unsigned t, unsigned v) { vs_trigger_note(t, v, 0); }
 VS_CTRL void vs_trigger_note(unsigned t, unsigned v, unsigned note) { if (t < VS_TRACKS) ring_push(&ring_ui, t, v ? v : 1, note & 15u); }
 VS_CTRL void vs_midi_note(unsigned t, unsigned note, unsigned v) { if (t < VS_TRACKS) ring_push(&ring_midi, t, v, 0x80u | (note & 127u)); }
+VS_CTRL void vs_bend(unsigned t, int dir) { for (unsigned k = 0; k < VS_TRACKS; ++k) bend_hand[k] = (int8_t)(k == t ? dir : 0); }
+void vs_midi_bend(unsigned t, int v) { bend_midi[t] = (int16_t)v; }
+int vs_bend_now(unsigned t) { return bend_q16[t] >> 8; }
+VS_CTRL uint8_t vs_bend_ext(unsigned e, int l) { return (uint8_t)((e & 31u) | (unsigned)(l < 0 ? 3 - l : l) << 5); }
 VS_CTRL void vs_duck_hit(unsigned t, unsigned v) { if (t < 8u) { dk_vel[t] = (uint8_t)v; ++dk_cnt[t]; } }
 void vs_link_alive(void) { ++link_seq; }
 void vs_link_perf(unsigned mask) { link_mask = st.link & VS_LINK_MOVES ? mask : 0; }
@@ -1106,7 +1122,7 @@ VS_CTRL void vs_record_note(unsigned t, unsigned accent, unsigned note)
     }
     unsigned pos = (unsigned)(target % len);
     p->steps[t][pos] = (uint8_t)(VS_STEP_ON | (accent ? VS_STEP_ACCENT : 0) | (note & 15u) << 4);
-    p->ext[t][pos] = t == VS_DRONE_T ? VS_LEN_HOLD : 0;
+    p->ext[t][pos] = t == VS_DRONE_T ? VS_LEN_HOLD : p->ext[t][pos] & 0xe0u;   /* a bend stays */
 }
 
 /* ------------------------------------------------------------------ */
@@ -1147,6 +1163,34 @@ VS_RARE void voice_trigger(unsigned t, unsigned vel, int accent_step, unsigned n
     v->gate_left = len > VS_LEN_HOLD ? 1 << 30 : (int)(len - 1u) * step + step * c->gate / 256 + 1;
 }
 
+VS_AUDIO_CODE int vs_bend_level(unsigned ext) { const int k = (int)(ext >> 5 & 7u); return k < 4 ? k : 3 - k; }
+VS_AUDIO_CODE int vs_bend_semis(unsigned t, int l) { const int r = st.bend[t][0], a = l < 0 ? -l : l, b = a > 2 || a > r ? r : a; return l < 0 ? -b : b; }
+/* The pitch slides to where the hand, else this step, wants it, plus the wheel */
+VS_SHARED void bend_run(unsigned t, unsigned n)
+{
+    const int hand = bend_hand[t] * 3, v = st.bend[t][1];
+    const int32_t to = vs_bend_semis(t, hand ? hand : running ? bend_step[t] : 0) * 65536 + bend_midi[t] * st.bend[t][0] * 8;
+    int32_t b = bend_q16[t], diff = to - b;
+    b = iabs(diff) < 2000 ? to : b + diff * (int32_t)n / (200 + v * v * 3);    /* 5 ms to a second */
+    bend_q16[t] = b;
+    if (!b) { bend_mul[t] = 0; return; }
+    b = clampi32(b + (36 << 16), 0, (72 << 16) - 1);
+    const unsigned s = (unsigned)b >> 16, o = s / 12u, k = s % 12u; const uint32_t lo = semi_q15[k], hi = k < 11u ? semi_q15[k + 1u] : 65536u;
+    bend_mul[t] = (lo + ((hi - lo) * (((uint32_t)b & 0xffffu) >> 1) >> 15)) << o;
+}
+/* a voice's pitch over this run: its glide, bent */
+VS_SHARED uint32_t pitch_run(unsigned t, struct vs_voice *v, const struct vs_coef *c)
+{
+    if (v->inc != v->target) {
+        int64_t d = (int64_t)v->inc - (int64_t)v->target;
+        d = (d * c->glide) >> 30;
+        v->inc = c->glide && (d > 256 || d < -256) ? (uint32_t)((int64_t)v->target + d) : v->target;
+    }
+    if (!bend_mul[t]) return v->inc;
+    const uint64_t f = ((uint64_t)v->inc * bend_mul[t]) >> 18;
+    return f > 0x3fffffffu ? 0x3fffffffu : (uint32_t)f;
+}
+
 /* a duck: down to `vel` (Q24), then back over RELEASE */
 VS_RARE void duck_go(int32_t vel) { dk_lvl = vel; dk_ph = Q24; dk_lane = (uint16_t)(dk_lane | 1u << ((tick ? tick - 1u : 0u) & 15u)); }
 
@@ -1178,6 +1222,7 @@ VS_RARE void step_tick(void)
         unsigned len = p->length[t]; if (!len || len > VS_MAX_STEPS) len = 16;
         unsigned pos = (unsigned)(tick % len);
         pos_view[t] = (uint8_t)pos;
+        bend_step[t] = t == VS_DRONE_T ? 0 : (int8_t)vs_bend_level(p->ext[t][pos]);
         if (t == VS_LEAD_T) scan_path_now = path_at(coef[t].path, pos, len);
         uint8_t s = p->steps[t][pos], x = p->ext[t][pos];
         if (skip_valid[t] && skip_tick[t] == tick) { skip_valid[t] = 0; continue; }
@@ -1378,14 +1423,6 @@ VS_INLINE void gains(const struct vs_voice *v, const struct vs_coef *c, int32_t 
     const int32_t g = MULQ(c->level, v->gain, 24), d = MULQ(c->duck, m.dk_depth, 24);
     *s = MULQ(g, Q24 - MULQ(d, dk_s, 24), 24); *e = MULQ(g, Q24 - MULQ(d, dk_e, 24), 24);
 }
-VS_INLINE void glide_run(struct vs_voice *v, const struct vs_coef *c)
-{
-    if (v->inc == v->target) return;
-    int64_t d = (int64_t)v->inc - (int64_t)v->target;
-    d = (d * c->glide) >> 30;
-    v->inc = c->glide && (d > 256 || d < -256) ? (uint32_t)((int64_t)v->target + d) : v->target;
-}
-
 /* What BASS and LEAD share: their amplitude and dirt, then their places in the mix */
 VS_SHARED void amp_run(const struct vs_voice *v, const struct vs_coef *c, unsigned n, int32_t a_s)
 {
@@ -1425,12 +1462,12 @@ VS_SHARED void bass_run(unsigned n)
     const struct vs_coef *c = v->vc ? v->vc : &coef[VS_BASS_T];
     const int32_t a_s = v->amp;
     if (!env_run(VS_BASS_T, v, c, n)) return;
-    glide_run(v, c);
+    const uint32_t pitch = pitch_run(VS_BASS_T, v, c);
     zero32(xb, n);
     v->wander += 11000u * n;                                /* they wander a cent or two, each its own way */
     for (unsigned k = 0; k < 3; ++k) {
         const int32_t lvl = k ? c->osc_mix[k] : Q24;
-        uint32_t inc = k ? (uint32_t)(((uint64_t)v->inc * c->osc_mul[k]) >> 16) : v->inc;
+        uint32_t inc = k ? (uint32_t)(((uint64_t)pitch * c->osc_mul[k]) >> 16) : pitch;
         if (inc > 0x3fffffffu) inc = 0x3fffffffu;
         inc += (uint32_t)MULQ((int32_t)(inc >> 10), lut_sin(v->wander * (k + 1u) + (k << 30)), 24);
         if (lvl) vco_run(c->wave[k], &v->ph[k], inc, lvl >> 1, n);
@@ -1467,16 +1504,16 @@ VS_SHARED void lead_run(unsigned n)
     const struct vs_coef *c = v->vc ? v->vc : &coef[VS_LEAD_T];
     const int32_t a_s = v->amp;
     if (!env_run(VS_LEAD_T, v, c, n)) return;
-    glide_run(v, c);
+    const uint32_t pitch = pitch_run(VS_LEAD_T, v, c);
     int32_t to = c->pos + (running ? (c->travel * scan_path_now) >> 8 : 0) + MULQ(c->s_env, v->senv, 30);
     const int32_t from = scan_pos;
     to = clampi32(to, 0, WT_TOP);
     scan_pos = to = from + (iabs(to - from) < 8 ? 0 : (to - from) / 4);
     scan_view = (uint8_t)((uint32_t)to * 127u / (uint32_t)WT_TOP);
     zero32(xb, n);
-    wave_run(&v->ph[0], v->inc, from, to, K_Q24(0.7), n);
+    wave_run(&v->ph[0], pitch, from, to, K_Q24(0.7), n);
     if (c->osc_mix[2]) {
-        uint32_t inc = (uint32_t)(((uint64_t)v->inc * c->osc_mul[2]) >> 16);
+        uint32_t inc = (uint32_t)(((uint64_t)pitch * c->osc_mul[2]) >> 16);
         wave_run(&v->ph[1], inc, clampi32(from + c->pos2, 0, WT_TOP), clampi32(to + c->pos2, 0, WT_TOP), MULQ(c->osc_mix[2], K_Q24(0.7), 24), n);
     }
     amp_run(v, c, n, a_s);
@@ -1492,7 +1529,7 @@ VS_SHARED void drone_run(unsigned n)
     const struct vs_coef *c = v->vc ? v->vc : &coef[VS_DRONE_T];
     const int32_t a_s = v->amp;
     if (!env_run(VS_DRONE_T, v, c, n)) return;
-    glide_run(v, c);
+    const uint32_t pitch = pitch_run(VS_DRONE_T, v, c);
     zero32(xb, n); zero32(xc, n);
     const int32_t me = MULQ(c->index, (v->senv >> 7) + (Q24 >> 1), 24);   /* a brighter start, then held */
     for (unsigned l = 0; l < 4; ++l) {
@@ -1502,7 +1539,7 @@ VS_SHARED void drone_run(unsigned n)
         /* pitch: the stack, then DRIFT, up to about +-25 cents */
         uint32_t mul = v->shape ? (uint32_t)(((uint64_t)c->lay_mul[l] * shape_ram[v->shape][l]) >> 16) : c->lay_mul[l];
         if (v->shape) mul = (uint32_t)(((uint64_t)mul * c->lay_unstack[l]) >> 16);
-        uint32_t inc = (uint32_t)(((uint64_t)v->inc * mul) >> 16);
+        uint32_t inc = (uint32_t)(((uint64_t)pitch * mul) >> 16);
         inc += (uint32_t)MULQ((int32_t)(inc >> 6), MULQ(dr, c->drift, 24), 24);
         /* brightness and loudness breathe with MOTION */
         const int32_t idx = MULQ(me, Q24 + MULQ(mo, c->mot, 24), 24);
@@ -1878,6 +1915,7 @@ VS_AUDIO_CODE void vs_render(int32_t *out, unsigned frames)
                 voice_trigger(t, (unsigned)vel, 0, (unsigned)v->note, 1, v->shape);
                 v->ratchet_left = left; v->ratchet_count = every; v->gate_left = every * v->vc->gate / 256 + 1;
             }
+            bend_run(t, len);
             if (t == VS_DRONE_T) drone_run(len); else if (t == VS_LEAD_T) lead_run(len); else bass_run(len);
         }
         fx_run(out + 2 * n, len, perf);
@@ -2054,6 +2092,7 @@ VS_CTRL int vs_vco_point(unsigned w, unsigned i)
 VS_CTRL static unsigned v1_param(unsigned p) { return p < 8 || p > 23 ? p : p < 20 ? p + 4 : p - 12; }
 VS_CTRL void vs_state_upgrade(struct vs_state *s)
 {
+    bend_defaults(s);
     for (unsigned t = 0; t < VS_TRACKS; ++t) {
         uint8_t was[VS_NPARAM];
         for (unsigned p = 0; p < VS_NPARAM; ++p) was[p] = s->param[t][p];
@@ -2095,6 +2134,7 @@ VS_CTRL int vs_state_valid(const struct vs_state *s)
     if (s->current >= VS_PATTERNS) return 0;
     if (s->slot >= VS_SLOTS && s->slot != 0xff) return 0;
     if (s->link > 7u) return 0;
+    for (unsigned t = 0; t < VS_TRACKS; ++t) if (s->bend[t][0] - 1u > 23u || s->bend[t][1] > 127) return 0;
     if (s->song_len > VS_SONG_LEN || s->song_on > 1 || s->song_stop > 1) return 0;
     for (unsigned t = 0; t < VS_TRACKS; ++t)
         for (unsigned i = 0; i < 2; ++i) {

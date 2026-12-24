@@ -128,13 +128,17 @@ int main(void)
         st->lock[0][2] = (struct vs_lock){ 5, 1, 8, 99 };           /* LEAD's CUTOFF */
         st->lfo[1][0][0] = 9;                                       /* on LEAD's CUTOFF */
         CHECK(project_save(6) == 0, "save as version 1");
-        uint32_t one = 1; memcpy(part + VS_PROJ_BASE + 6u * VS_SLOT_BYTES + offsetof(struct vs_header, version), &one, 4);
+        uint8_t *rec = part + VS_PROJ_BASE + 6u * VS_SLOT_BYTES; struct vs_header h1;      /* it ended before the bends */
+        memcpy(&h1, rec, sizeof h1); h1.version = 1; h1.size = offsetof(struct vs_state, bend);
+        h1.crc = vs_crc32(rec + sizeof h1, h1.size); memcpy(rec, &h1, sizeof h1);
+        memset(rec + sizeof h1 + h1.size, 0xff, sizeof(struct vs_state) - h1.size);
         vs_engine_new_project();
         CHECK(project_load(6) == 0 && st->pattern[1].steps[1][4] == 0x31, "a version 1 project loads");
         CHECK(st->param[2][VS_X2] == 80 + 21 && st->param[2][VS_CUT] == 80 + 8 && st->param[2][VS_REL] == 80 + 19, "DRONE sounds as it did");
         CHECK(st->param[0][VS_TUNE] == 1 && st->param[0][VS_REL] == 19 && st->param[0][VS_WAVE] == 53, "BASS keeps its tune and envelope, on the new oscillators");
         CHECK(vs_lock_get(0, 3, 2, VS_X2) == 99 && vs_lock_get(0, 5, 1, VS_CUT) == 99 && vs_lock_count(0) == 2, "locks follow their settings");
         CHECK(st->lfo[1][0][0] == VS_CUT + 1, "so do LFOs");
+        CHECK(st->bend[0][0] == 12 && st->bend[1][1] == 28, "and the bends start as shipped");
         vs_engine_load_defaults(); vs_engine_apply_all();
     }
     st->song_on = 0; st->link = 7;

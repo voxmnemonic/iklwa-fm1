@@ -90,7 +90,8 @@ struct vs_song_step { uint8_t pattern, bars; };   /* pattern 0..15, bars 1..64 *
 struct vs_pattern {
     uint8_t steps[VS_TRACKS][VS_MAX_STEPS];
     uint8_t ext[VS_TRACKS][VS_MAX_STEPS];    /* bits 0-4: length in steps - 1 (31: held until the next note);
-                                              * bits 5-7: DRONE stack for this note, 0 = the track's */
+                                              * bits 5-7: DRONE stack for this note, 0 = the track's;
+                                              * BASS and LEAD: the bend on this step, played or not (VS_BEND_*) */
     uint8_t length[VS_TRACKS];     /* 1..64 */
 };
 
@@ -109,6 +110,7 @@ struct vs_state {
     uint8_t song_len, song_on, song_stop;
     uint8_t lfo[VS_TRACKS][2][4];  /* two LFOs a track: DEST (0 off, 1.. sound entry), RATE, DEPTH (64 = 0), SHAPE */
     uint8_t punch[VS_PATTERNS][6]; /* punch-in lane: BLOOM, ENTOMB, DROWN; [row*2 + s/8] bit s%8 = step s of each bar */
+    uint8_t bend[VS_TRACKS][2];    /* since version 2: RANGE 1..24 semitones, SLIDE */
 };
 enum { VS_LINK_CLOCK = 1, VS_LINK_PATTERN = 2, VS_LINK_MOVES = 4 };
 #define VS_SLOTS 16
@@ -162,6 +164,16 @@ void vs_pattern_select(unsigned index);            /* queued to bar end if runni
 unsigned vs_pattern_pending(void);                 /* 0xff when none */
 void vs_record_hit(unsigned track, unsigned accent); /* quantized live record */
 void vs_record_note(unsigned track, unsigned accent, unsigned note);   /* with its note */
+
+/* Pitch bends. By hand: dir -1, 0, 1 takes a track RANGE down or up for as long
+ * as it is held. In the pattern: every step of BASS and LEAD has a level, -3..3:
+ * a semitone, a whole tone, or RANGE. SLIDE is how long the pitch takes. */
+void vs_bend(unsigned track, int dir);
+void vs_midi_bend(unsigned track, int v);          /* MIDI task: -8192..8191 */
+int vs_bend_level(unsigned ext);                   /* a step's ext byte: its level */
+uint8_t vs_bend_ext(unsigned ext, int level);      /* and the byte with another */
+int vs_bend_semis(unsigned track, int level);
+int vs_bend_now(unsigned track);                   /* semitones, Q8 */
 
 /* --- Read-back for the UI --- */
 unsigned vs_track_position(unsigned track);        /* current step index */
