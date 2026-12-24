@@ -15,6 +15,8 @@ gcc $SAN -Wno-unused-function -o build/voice_test host/voice_test.c -lm
 ./build/voice_test
 gcc $SAN -Wno-unused-function -o build/bend_test host/bend_test.c ui/vs_ui.c ui/vs_gfx.c -lm
 ./build/bend_test
+gcc $SAN -o build/home_test host/home_test.c engine/vs_engine.c ui/vs_ui.c ui/vs_gfx.c -lm
+./build/home_test
 ./build/seq_test
 ./build/clock_test
 gcc $SAN -o build/doc_screens host/doc_screens.c engine/vs_engine.c ui/vs_ui.c ui/vs_gfx.c -lm && ./build/doc_screens

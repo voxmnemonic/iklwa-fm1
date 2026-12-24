@@ -14,7 +14,7 @@ tools/      assemble_firmware.sh, run_tests.sh, doc_screens.sh, gen_tables.py
 ## Tests
 
 `tools/run_tests.sh` (Linux, gcc and clang, about a minute; downloads fm1_open on the first run) runs every host check: the
-demo patterns, the TANK, the voices, the bends, the sequencer, the clock, every screen, saves and MIDI, under ASan/UBSan, then a type-check of the
+demo patterns, the TANK, the voices, the bends, HOME's knobs, the sequencer, the clock, every screen, saves and MIDI, under ASan/UBSan, then a type-check of the
 assembled device tree. `tools/doc_screens.sh` (needs Python's Pillow) makes the guide's pictures.
 
 ## Firmware

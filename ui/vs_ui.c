@@ -70,6 +70,7 @@ static struct {
     uint8_t mix_cur;                                  /* MIXER: 0-2 the tracks, then CHOR, TANK, MAIN */
     uint32_t oct_at; uint8_t oct; int8_t brush;       /* OCT: 1 down, 2 bending; BEND page: the level the keys paint */
     uint8_t punch_row;                                /* PUNCH page: the row the steps paint */
+    uint8_t undertow; uint32_t home_at;               /* HOME: its knobs are the TANK's, not the filter's; when that was last said */
 } ui;
 
 /* ------------------------------------------------------------------ */
@@ -392,8 +393,9 @@ static void cat_step(int *page, int pages, int d)
 {
     *page = (*page + d + pages) % pages; ui.knob_focus = 4;
 }
-/* the parameter a sound-page entry edits */
-#define SOUND_P(k) (ui.sound_page * 4 + (k))
+/* the parameter a sound-page entry edits; HOME has the FILTER page's */
+#define SOUND_P(k) ((ui.view == VIEW_USHER ? VS_CUT : ui.sound_page * 4) + (k))
+static const uint8_t undertow_p[3] = { VS_M_TDRIVE, VS_M_REGEN, VS_M_SINK };
 #define PARAM_NAME(t, p) vs_param_label((unsigned)(t), (unsigned)(p))
 
 /* the grid's knobs: DRIVE, CUTOFF, DECAY (the DRONE: RELEASE), TUNE */
@@ -509,7 +511,11 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         ui.view = ui.view == VIEW_MIX ? VIEW_SEQ : VIEW_MIX;
     if (press & (1u << VS_B_HOME)) {                         /* HOME: the Usher's room, again: the grid */
         if (ui.view == VIEW_USHER) ui.view = VIEW_SEQ;
-        else ui.view = VIEW_USHER;
+        else { ui.view = VIEW_USHER; ui.knob_focus = 4; ui.home_at = now; }
+    }
+    if (ui.view == VIEW_USHER && !(held & (1u << VS_B_EDIT)) && (press & ((1u << VS_B_OCT_UP) | (1u << VS_B_OCT_DOWN)))) {
+        ui.undertow ^= 1u; ui.knob_focus = 4; ui.home_at = now;      /* its other knobs, as OCT does on ENV, FX and LFO */
+        press &= ~((1u << VS_B_OCT_UP) | (1u << VS_B_OCT_DOWN));
     }
     if (press & (1u << VS_B_OCT_DOWN)) {
         if (held & (1u << VS_B_EDIT)) {                     /* EDIT + OCT-: clear this track (press twice) */
@@ -670,10 +676,9 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         for (int k = 2; k < 6; ++k) mapped.enc[k] = 0;
         for (int k = 0; k < 3; ++k) if (in->enc[2 + k]) ui.knob_focus = (uint8_t)k;
     } else
-    if (ui.view == VIEW_USHER) {                  /* UNDERTOW: K1 DRIVE, K2 REGEN, K3 SINK: the tank */
-        static const uint8_t bl[3] = { VS_M_TDRIVE, VS_M_REGEN, VS_M_SINK };
+    if (ui.view == VIEW_USHER && ui.undertow) {   /* UNDERTOW: K1 DRIVE, K2 REGEN, K3 SINK: the tank (else the track's FILTER, below) */
         for (int k = 0; k < 3; ++k)
-            if (in->enc[2 + k]) { vs_mparam_set(bl[k], st->mparam[bl[k]] + accel(2 + k, in->enc[2 + k], now)); ui.knob_focus = (uint8_t)k; ui.knob_at = now; }
+            if (in->enc[2 + k]) { vs_mparam_set(undertow_p[k], st->mparam[undertow_p[k]] + accel(2 + k, in->enc[2 + k], now)); ui.knob_focus = (uint8_t)k; ui.knob_at = now; }
         for (int k = 2; k < 6; ++k) mapped.enc[k] = 0;
     } else
     if (ui.view == VIEW_LINK) {                   /* what it takes from CUdGEL */
@@ -724,7 +729,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
             int d = in->enc[2 + k];
             if (!d) continue;
             int p = -1;                                       /* -1: the note */
-            if (ui.view == VIEW_SOUND) p = SOUND_P(k);
+            if (ui.view == VIEW_SOUND || ui.view == VIEW_USHER) p = SOUND_P(k);
             else if (ui.view == VIEW_SEQ && k < 3) p = quick_p(ui.hold_track, k);
             uint8_t *sp = &pat()->steps[ui.hold_track][ui.hold_step];
             *sp |= VS_STEP_ON;
@@ -770,7 +775,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
             continue;
         }
         d = accel(2 + k, d, now);
-        if (ui.view == VIEW_SOUND) {
+        if (ui.view == VIEW_SOUND || ui.view == VIEW_USHER) {
             int p = SOUND_P(k), step = param_step(p);
             int v = st->param[ui.track][p];
             v = step > 1 ? snap(v, step) + (d > 0 ? step : -step) : v + d;

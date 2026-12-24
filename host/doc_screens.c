@@ -99,7 +99,10 @@ int main(void)
     key(black_keys[9]); key(white_keys[7]); key(white_keys[15]); key(black_keys[10]); key(white_keys[4]); tick_ms(900); shot("punch");
     tap(VS_B_SEQ); key(black_keys[1]); for (int i = 12; i < 14; ++i) key(white_keys[i]); knob(0, -1); key(white_keys[6]); knob(1, 0); in.buttons |= 1u << VS_B_OCT_UP; hold_for(500); tick_ms(1500); shot("bend");
     in.buttons = 0; step(); tap(VS_B_SEQ); in.keys |= 1u << white_keys[4]; step(); tap(VS_B_OCT_UP); shot("bend_step"); in.keys = 0; step();
-    tap(VS_B_HOME); tick_ms(2000); shot("home");
+    memset(vs_state()->punch, 0, sizeof vs_state()->punch); tap(VS_B_HOME); key(black_keys[0]); knob(1, 30); vs_mparam_set(VS_M_TDRIVE, 40); tick_ms(3300); while (now % 11000u > 8000u || now % 4500u < 600u) tick_ms(90);
+    shot("home"); key(black_keys[1]); knob(3, 1); knob(3, 1); knob(0, -9); shot("home_filter"); tick_ms(2600);
+    for (int i = 0; i < 4; ++i) { while (now % 11000u < 10000u) tick_ms(90); char n[12]; snprintf(n, sizeof n, "face%d", (int)((now / 11000u * 7u + 1u) % 4u)); shot(n); tick_ms(1200); }
+    tap(VS_B_OCT_UP); tick_ms(300); shot("undertow"); knob(1, 40); knob(1, 40); knob(0, 60); knob(2, -60); hold_for(2700); while (now % 11000u > 3000u) tick_ms(90); shot("rage"); tap(VS_B_OCT_UP);
     tap(VS_B_SEQ); tap(VS_B_PLAY); tick_ms(3000); shot("stopped");
     puts("doc screens written");
     return 0;

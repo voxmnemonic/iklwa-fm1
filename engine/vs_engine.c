@@ -1105,6 +1105,7 @@ VS_CTRL void vs_pattern_select(unsigned i)
 unsigned vs_pattern_pending(void) { return pattern_pending; }
 unsigned vs_track_position(unsigned t) { return t < VS_TRACKS ? pos_view[t] : 0; }
 unsigned vs_track_activity(unsigned t) { return t < VS_TRACKS ? activity[t] : 0; }
+unsigned vs_cut_now(unsigned t) { return (unsigned)voice[t].cut_now >> 16; }
 unsigned vs_track_hits(unsigned t) { return t < VS_TRACKS ? hit_count[t] : 0; }
 unsigned vs_output_peak(void) { return peak_view; }
 
