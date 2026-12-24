@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * UNNAMED (working title): panel logic, CUdGEL's button for button.
+ * DAGGeR: panel logic, CUdGEL's button for button.
  * Look: its negative, red type on black (drawn in vs_draw.h). */
 #include "vs_ui.h"
 #include "vs_gfx.h"

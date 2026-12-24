@@ -812,7 +812,7 @@ static void draw_link(uint32_t now)
     picture_page(on ? "LINK   CONNECTED" : "LINK   ALONE", on ? "LINKED" : "ALONE", 0, 1, r,
                  on ? "EVERYTHING HERE IS FROM ITS CABLE" : "ON CUdGEL: HOLD EDIT, PRESS GLO", now);
     vs_gfx_rect(12, 64, 78, 42, INK); vs_gfx_text_bold(21, 81, "CUdGEL", BG, 1); vs_gfx_rect(18, 70, 66, 2, BG);
-    frame2(150, 64, 78, 42, INK); vs_gfx_text_bold(159, 81, "UNNAMED", INK, 1);
+    frame2(150, 64, 78, 42, INK); vs_gfx_text_bold(159, 81, "DAGGeR", INK, 1);
     if (on) {
         vs_gfx_rect(90, 83, 60, 4, INK);
         for (int i = 0; i < 4; ++i) { int x = 92 + (int)((now / 12u + (unsigned)i * 14u) % 54u), big = ducked() && !i; vs_gfx_rect(x, big ? 74 : 80, 5, big ? 22 : 10, INK); }
@@ -1257,9 +1257,9 @@ static void draw_boot(uint32_t now)
     vs_gfx_clear(BG);
     mourner(VS_W / 2, 2, VS_H, now);
     if (t > 700u) {
-        int w = vs_gfx_text_bold_width("UNNAMED", 5), rise = t < 1500u ? (int)(1500u - t) / 9 : 0;
+        int w = vs_gfx_text_bold_width("DAGGeR", 5), rise = t < 1500u ? (int)(1500u - t) / 9 : 0;
         vs_gfx_rect(0, 150 + rise, VS_W, 50, INK);
-        vs_gfx_text_bold((VS_W - w) / 2, 155 + rise, "UNNAMED", BG, 5);
+        vs_gfx_text_bold((VS_W - w) / 2, 155 + rise, "DAGGeR", BG, 5);
         vs_gfx_rect(0, 206 + rise, VS_W, VS_H, BG);
 #ifdef VS_FW_VERSION
         vs_gfx_text_center(VS_W / 2, 212 + rise, "BY VoXTECH  v" VS_FW_VERSION, INK, 1);

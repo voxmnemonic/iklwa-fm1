@@ -1,6 +1,6 @@
 # How to play it
 
-Unnamed (a working title) turns the M-VAVE FM-1 into a three-track synth: **BASS**, **LEAD** and **DRONE**, a chorus, and
+DAGGeR turns the M-VAVE FM-1 into a three-track synth: **BASS**, **LEAD** and **DRONE**, a chorus, and
 the **TANK**, a feedback reverb you play. The screen is red on black.
 
 When it starts, press any key to skip the boot screen.

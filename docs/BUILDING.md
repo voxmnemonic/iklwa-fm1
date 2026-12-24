@@ -25,7 +25,7 @@ SHA-256, and builds M-VAVE's [fm1_open](https://github.com/M-VAVE/fm1_open) at a
 | Trigger | What happens |
 |---|---|
 | Pull request | The tests and a full build. Nothing is published |
-| *Actions > Build firmware > Run workflow*, on any branch | The same, and `UNNAMED-FM1.fwsc` goes to the `unnamed-preview` branch |
+| *Actions > Build firmware > Run workflow*, on any branch | The same, and `DAGGeR-FM1.fwsc` goes to the `dagger-preview` branch |
 
 The build's summary shows the flash and heap left. There is no release job yet.
 
