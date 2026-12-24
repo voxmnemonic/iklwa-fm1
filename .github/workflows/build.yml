@@ -1,5 +1,4 @@
-# Builds the synth sibling's firmware (.fwsc) on GitHub's Windows machines, the way
-# CUdGEL's is built. Pull requests get the tests and a full build. Run it by hand
+# Builds the synth's firmware (.fwsc) on GitHub's Windows machines. Pull requests get the tests and a full build. Run it by hand
 # on any branch to publish: the file goes to the 'unnamed-preview' branch.
 name: Build firmware
 
@@ -200,7 +199,7 @@ jobs:
         run: |
           mkdir pub && cd pub && git init -q -b unnamed-preview
           cp "../out/${FW_NAME}" .
-          printf '# UNNAMED (the synth sibling of CUdGEL): preview firmware\n\nBuild %s from %s.\n' "${GITHUB_SHA:0:12}" "${GITHUB_REF_NAME}" > README.md
+          printf '# UNNAMED, a synth for the FM-1: preview firmware\n\nBuild %s from %s.\n' "${GITHUB_SHA:0:12}" "${GITHUB_REF_NAME}" > README.md
           git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
             commit -q -m "Preview build ${GITHUB_SHA:0:12} from ${GITHUB_REF_NAME}"

@@ -70,8 +70,8 @@ int main(void)
     key(black_keys[2]); tap(VS_B_ENV); tick_ms(700); shot("stack");
     tap(VS_B_ENV); tick_ms(300); shot("drone_fm"); for (int i = 0; i < 4; ++i) tap(VS_B_ENV); tick_ms(700); shot("motion");
     key(black_keys[1]); in.buttons |= 1u << VS_B_OCT_DOWN; step(); in.buttons = 0; step();
-    for (int i = 0; i < 6; ++i) tap(VS_B_ENV);                                   /* round to FILTER */
-    knob(3, 1); tick_ms(700); shot("filter");
+    for (int i = 0; i < 6; ++i) tap(VS_B_ENV);                                   /* round to OSC 2 */
+    knob(3, 1); tick_ms(700); shot("osc2");
     for (int i = 0; i < 4; ++i) tap(VS_B_ENV); knob(0, 1); tick_ms(700); shot("dirt");
     tap(VS_B_FX); knob(1, 1); tick_ms(900); shot("chorus");
     tap(VS_B_FX); knob(1, 1); tick_ms(900); shot("tank");
