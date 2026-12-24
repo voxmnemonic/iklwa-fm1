@@ -817,7 +817,7 @@ static void draw_link(uint32_t now)
     picture_page(on ? "LINK   CONNECTED" : "LINK   ALONE", on ? "LINKED" : "ALONE", 0, 1, r,
                  on ? "EVERYTHING HERE IS FROM ITS CABLE" : "ON CUdGEL: HOLD EDIT, PRESS GLO", now);
     vs_gfx_rect(12, 64, 78, 42, INK); vs_gfx_text_bold(21, 81, "CUdGEL", BG, 1); vs_gfx_rect(18, 70, 66, 2, BG);
-    frame2(150, 64, 78, 42, INK); vs_gfx_text_bold(159, 81, "DAGGeR", INK, 1);
+    frame2(150, 64, 78, 42, INK); vs_gfx_text_bold(159, 81, "IKLwA", INK, 1);
     if (on) {
         vs_gfx_rect(90, 83, 60, 4, INK);
         for (int i = 0; i < 4; ++i) { int x = 92 + (int)((now / 12u + (unsigned)i * 14u) % 54u), big = ducked() && !i; vs_gfx_rect(x, big ? 74 : 80, 5, big ? 22 : 10, INK); }
@@ -1202,6 +1202,13 @@ static int weeper(int cx, int y0, int y1, uint32_t now)   /* returns where her f
             if (a < 12 || y > hy - 20) vs_gfx_hline(cx + l * 3 + spread + sway, y, a > 11 ? 1 : 2, INK);
         }
     }
+    if (y1 == VS_H)                                           /* at boot, one fold is an iklwa: long blade, thin neck, shaft */
+        for (int b = 0; b < 84; ++b) {
+            const int d = b + 64, w = b < 50 ? (b < 32 ? b / 7 : (53 - b) / 5) : b > 55;
+            const int x = cx + 1 + vs_gfx_isin(d * 2 - (int)(now / 11u)) * (d - 50) / 1500 * tide / 128;
+            vs_gfx_hline(x - w - 2, y0 + 8 + d, w * 2 + 5, BG);
+            vs_gfx_hline(x - w, y0 + 8 + d, w * 2 + 1, INK);
+        }
     if (vs_state()->current != 12) { oval(cx, hy, 19, 29, BG); her_face(cx, hy, now); }   /* pattern 13: turned away */
     return hy;
 }
@@ -1330,9 +1337,9 @@ static void draw_boot(uint32_t now)
     vs_gfx_clear(BG);
     weeper(VS_W / 2, 2, VS_H, now);
     if (t > 700u) {
-        int w = vs_gfx_text_bold_width("DAGGeR", 5), rise = t < 1500u ? (int)(1500u - t) / 9 : 0;
+        int w = vs_gfx_text_bold_width("IKLwA", 5), rise = t < 1500u ? (int)(1500u - t) / 9 : 0;
         vs_gfx_rect(0, 150 + rise, VS_W, 50, INK);
-        vs_gfx_text_bold((VS_W - w) / 2, 155 + rise, "DAGGeR", BG, 5);
+        vs_gfx_text_bold((VS_W - w) / 2, 155 + rise, "IKLwA", BG, 5);
         vs_gfx_rect(0, 206 + rise, VS_W, VS_H, BG);
 #ifdef VS_FW_VERSION
         vs_gfx_text_center(VS_W / 2, 212 + rise, "BY VoXTECH  v" VS_FW_VERSION, INK, 1);

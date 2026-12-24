@@ -1,6 +1,6 @@
 # How to play it
 
-DAGGeR turns the M-VAVE FM-1 into a three-track synth: **BASS**, **LEAD** and **DRONE**, a chorus, and
+IKLwA turns the M-VAVE FM-1 into a three-track synth: **BASS**, **LEAD** and **DRONE**, a chorus, and
 the **TANK**, a feedback reverb you play. The screen is red on black.
 
 When it starts, press any key to skip the boot screen.

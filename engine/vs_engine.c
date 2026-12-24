@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * DAGGeR: the synth engine. The sequencer, locks, LFOs, song
+ * IKLwA: the synth engine. The sequencer, locks, LFOs, song
  * mode and dirt are CUdGEL's; the voices, the chorus and the TANK are its own.
  * Copyright (c) 2026 CUdGEL contributors.
  *

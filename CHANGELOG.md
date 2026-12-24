@@ -2,7 +2,7 @@
 
 ## Unreleased (0.1.0)
 
-- The synth has its name: DAGGeR. It is on the boot and LINK screens and the firmware file. Your saves still load.
+- The synth has its name: IKLwA. It is on the boot and LINK screens and the firmware file. Your saves still load.
 - First build: BASS, LEAD, DRONE, chorus, the TANK, ducking, and the link from CUdGEL.
 - The TANK is cleaner: bright sounds no longer leave harsh, off-key tones in the tail, and quiet tails are smoother.
 - Held moves (BLOOM, ENTOMB, DROWN, DESCENT) no longer cover the page: the name shows in the top bar. HOME keeps the full effect.
@@ -21,3 +21,4 @@
 - HOME now has each track's filter: CUTOFF, RES, ENV AMT and TYPE (or DUCK>CUT) on K1-K4, with all three filter shapes moving as
   you turn. The TANK's DRIVE, REGEN and SINK are on its FX pages only.
 - She Who Weeps has four other faces that glitch in, and she tears and breaks up the harder you push the TANK.
+- She Who Weeps is hiding something when the FM-1 starts.

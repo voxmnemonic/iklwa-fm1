@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * DAGGeR: FM-1 device glue, from CUdGEL's. Replaces fm1_open's app/screen.c.
+ * IKLwA: FM-1 device glue, from CUdGEL's. Replaces fm1_open's app/screen.c.
  *
  * The SDK's main loop calls groove_screen_init() once and
  * groove_screen_control() repeatedly from the control task. This file:
