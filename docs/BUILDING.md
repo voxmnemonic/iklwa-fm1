@@ -14,7 +14,7 @@ tools/      assemble_firmware.sh, run_tests.sh, doc_screens.sh, gen_tables.py
 ## Tests
 
 `tools/run_tests.sh` (Linux, gcc and clang, about a minute; downloads fm1_open on the first run) runs every host check: the
-demo patterns, the TANK, the sequencer, the clock, every screen, saves and MIDI, under ASan/UBSan, then a type-check of the
+demo patterns, the TANK, the voices, the bends, the sequencer, the clock, every screen, saves and MIDI, under ASan/UBSan, then a type-check of the
 assembled device tree. `tools/doc_screens.sh` (needs Python's Pillow) makes the guide's pictures.
 
 ## Firmware
@@ -47,6 +47,10 @@ cd build/fm1-synth
   flash is being written.
 - **Saves** are a versioned copy of `struct vs_state`, with their own magic, so CUdGEL's saves never load here or the other
   way round. To add a field, append it, raise `VS_VERSION` in `firmware/screen.c`, and keep loading the older size.
+  Version 1 had other BASS and LEAD voices and no bends; `vs_state_upgrade` carries it over.
+- **What the stock firmware loses:** `tools/assemble_firmware.sh` cuts parts of fm1_open that never run here (its projects, its
+  editor commands, its factory voices) and takes them off the list `Build.ps1` checks. The stock instrument's own code is in a
+  prebuilt library and stays.
 - **Version:** the `VERSION` file only (`X.Y.Z`, one digit each). It sets the boot screen and the update identity,
   `FM-1_85XYYZZ`. CUdGEL has the `84` band and M-VAVE's own builds use `FM-1_80000NN`.
 

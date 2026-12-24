@@ -14,7 +14,7 @@ When it starts, press any key to skip the boot screen.
 | **Black keys 4-8** | The DRONE's stack: FIFTH, OCTAVE, MINOR, SUS, DREAD. With a DRONE step held, for that note only |
 | **Black keys 9-11** | The held moves: BLOOM, ENTOMB, DROWN (see [Playing live](#playing-live)) |
 | **White keys** | The 16 steps of the selected track. On some pages they do other jobs, written on the screen |
-| **OCT- / OCT+** | Steps 1-16, 17-32, 33-48 and 49-64. On the ENV, FX and LFO pages they step through the groups |
+| **OCT- / OCT+** | Steps 1-16, 17-32, 33-48 and 49-64. On the ENV, FX and LFO pages they step through the groups. Held, they [bend the pitch](#pitch-bends) |
 | **Main encoder** | Picks the track. On the ENV and FX pages it turns the pages |
 | **K1-K4** | The four knobs. The screen labels what each one changes, and when you turn one the bottom line says what it does. Turn one quickly and it moves further |
 | **SEQ, ENV, FX, GLO, LFO, ARP, SCL, EDIT, SAVE, HOME** | Open the pages below. A quick tap opens a page; holding the button while you press a key does something else |
@@ -33,9 +33,10 @@ The knobs shape the track from here: **K1** drive, **K2** cutoff, **K3** decay (
 - **Note length:** hold the step and turn the main encoder: 1 to 31 steps, or HELD until the next note.
 - **Lock a sound to one step:** hold the step and turn a knob. On the grid, K1-K3 lock drive, cutoff and decay. On an ENV
   page, K1-K4 lock that page's settings. Each pattern holds 16 locks. Hold EDIT and tap a step to clear its locks.
+- **Bend:** hold the step and tap OCT+ or OCT- (see [Pitch bends](#pitch-bends)).
 - **Accent:** hold LFO and tap a step.
 - **Ratchet** (2, 3 or 4 fast hits): hold ARP and tap the step. Each tap adds one more.
-- **Copy a step:** hold it and tap other steps. Notes, lengths and locks go along.
+- **Copy a step:** hold it and tap other steps. Notes, lengths, bends and locks go along.
 - **Track length** (1-64): hold SCL and tap the last step you want. Tracks of different lengths drift against each other.
 - **Mute:** hold EDIT and tap the track's black key.
 - **Solo:** hold ARP and tap it. Tap others to add them. When none are left, the earlier mutes come back.
@@ -45,25 +46,73 @@ The knobs shape the track from here: **K1** drive, **K2** cutoff, **K3** decay (
 
 ## The tracks (ENV)
 
-<img src="screens/stack.png" width="240" alt="The DRONE's STACK page"> <img src="screens/osc2.png" width="240" alt="The LEAD's OSC 2 page"> <img src="screens/motion.png" width="240" alt="The DRONE's MOTION page">
+<img src="screens/osc1.png" width="240" alt="BASS's OSC 1 page"> <img src="screens/bass_filter.png" width="240" alt="BASS's FILTER page"> <img src="screens/stack.png" width="240" alt="The DRONE's STACK page">
 
 ENV shows the track's settings four at a time, with a live picture of what they do. Press **ENV again** or **OCT+** for the
 next group and **OCT-** for the one before. Tap a black key (1-3) to hear the track, even when stopped.
 
 | Track | Groups |
 |---|---|
-| BASS | OSC, FM, FILTER, F.ENV, AMP, GRIT, DIRT, SEND, OUT |
-| LEAD | OSC, OSC 2, FILTER, F.ENV, AMP, FOLD, DIRT, SEND, OUT |
-| DRONE | STACK, FM, FILTER, F.ENV, AMP, MOTION, DIRT, SEND, OUT |
+| BASS | OSC 1, OSC 2, OSC 3, FILTER, F.ENV, AMP, DIRT, SEND, OUT |
+| LEAD | TABLE, SCAN, OSC 2, FILTER, F.ENV, AMP, DIRT, SEND, OUT |
+| DRONE | STACK, FM, MOTION, FILTER, F.ENV, AMP, DIRT, SEND, OUT |
 
-- **BASS:** a wave with FM and a sub, a resonant filter, two envelopes. GRIT crushes the bits and the sample rate.
-- **LEAD:** two oscillators into a wavefolder with its own envelope (FOLD), then the filter.
-- **DRONE:** four FM layers in a stack. SPREAD sets them apart, DRIFT detunes them slowly, MOTION makes them breathe
-  (RATE, DEPTH, BREATH for air, SWAY for movement side to side).
+### BASS: three oscillators and a ladder
+
+In the style of the Model D. Each oscillator has its own WAVE: TRI, SHARK (between a triangle and a saw), SAW, SQUARE, WIDE
+or NARROW. OSC 1 sets the root (TUNE), adds NOISE and has GLIDE. OSC 2 and OSC 3 have PITCH in semitones, FINE to
+thicken it, and LEVEL. All of it goes through a four-pole low-pass that rounds off when pushed and whistles in tune with RES
+at the top.
+
+### LEAD: ten wavetables
+
+<img src="screens/table.png" width="240" alt="LEAD's TABLE page"> <img src="screens/scan.png" width="240" alt="LEAD's SCAN page"> <img src="screens/table_step.png" width="240" alt="A step held on the TABLE page, with its own place">
+
+A table is eight waves in a row, and the sound moves smoothly between them. On **TABLE**, K1 picks one of SAW, SQUARE, PULSE,
+SYNC, FOLD, FM, VOWEL, ORGAN, BELL and GLITCH, and K3 (POSITION) is where in it the sound starts.
+
+The picture shows both halves of it. On the left are the table's eight waves, first at the bottom; the heavy line is what
+you hear now. On the right are the 16 steps, each drawn at the height of the wave it plays.
+
+**SCAN** moves the sound through the table as the pattern plays. **PATH** is the route: RISE, BOUNCE, BEAT (once a beat),
+ZIGZAG or RANDOM. **TRAVEL** is how far, up or down. **ENV>POS** starts every note away from its place, and **ENV TIME** is how
+long it takes to come back.
+
+**To put one step exactly where you want it,** hold the step on the TABLE page and turn K3. It gets a hollow block in the
+picture and ignores the path.
+
+**OSC 2** plays the same table: OFFSET reads it further on, and PITCH 2, FINE 2 and LEVEL 2 set the rest. On LEAD's **FILTER**
+page, **TYPE** is LOW, BAND, HIGH, NOTCH or PEAK.
+
+### DRONE: a stack of FM
+
+<img src="screens/motion.png" width="240" alt="The DRONE's MOTION page"> <img src="screens/lead_filter.png" width="240" alt="LEAD's FILTER page, with TYPE">
+
+Four FM layers. SPREAD sets them apart, DRIFT detunes them slowly, MOTION makes them breathe (RATE, DEPTH, BREATH for air,
+SWAY for movement side to side).
+
+### Every track
+
 - **DIRT** is distortion, on every track: drive, type (SOFT, HARD, FOLD, RECT, FUZZ, RASP), shape and bias.
-- **DUCK>CUT** on every FILTER page: the duck closes the filter as well.
+- **DUCK>CUT** on the FILTER pages of BASS and DRONE: the duck closes the filter as well.
 - **SEND:** how much goes to the chorus and the TANK, how much the track ducks, and how much an accent does.
 - **OUT:** level, pan, gate (note length within a step), low cut.
+
+## Pitch bends
+
+<img src="screens/bend.png" width="240" alt="The BEND page"> <img src="screens/bend_step.png" width="240" alt="A step held on the grid, bent up">
+
+- **By hand:** hold **OCT+** or **OCT-**. The selected track bends for as long as you hold it and then slides back. A quick
+  tap still does what OCT does on that page.
+- **On a step** (BASS and LEAD): hold the step on the grid and tap OCT+ or OCT-. Each tap goes one level further: a semitone,
+  a whole tone, then the full RANGE. A slanted line on the step shows it.
+- **Recorded** (BASS and LEAD): with REC and PLAY on, a bend you hold goes into the steps that pass.
+- **The BEND page:** tap **SEQ** until it shows (grid, punch-in lane, BEND). **K1** picks a bend and the white keys paint it on
+  steps; the same key again straightens the step. **K2** is RANGE, 1 to 24 semitones. **K3** is SLIDE, from a snap to about three
+  seconds. **K4** picks the track. RANGE and SLIDE are each track's own.
+
+A bent step doesn't need a note. Put bends on the steps under a long note and its pitch moves while it rings. The dotted line
+on the BEND page is the pitch now. The DRONE bends by hand and over MIDI, not on its steps.
 
 ## Effects (FX)
 
@@ -122,7 +171,7 @@ While one is held, its name sits in the top bar and the rest of the page stays r
 name across the middle.
 
 **The punch-in lane:** tap **SEQ** on the grid to sequence BLOOM, ENTOMB and DROWN, one bar of each per pattern. Black keys
-9-11 pick the row, white keys set its steps. Tap SEQ again to go back.
+9-11 pick the row, white keys set its steps. Tap SEQ again for the bends, and once more to go back.
 
 ## Corrupt (tap SCL)
 
@@ -167,6 +216,7 @@ On the LINK page **K1-K4** choose what to follow: its clock and transport, its p
 | Clock, Start, Continue, Stop | The steps follow it. A second Stop empties the TANK |
 | Program Change 0-15 | Pattern 1-16, at the end of the bar while playing |
 | Channels 1-3, notes | Play BASS, LEAD, DRONE |
+| Channels 1-3, pitch bend | Bends that track, as far as its RANGE |
 | Channel 10, notes 36-43 | Eight drums that duck the sound; they make no sound here. 36 is the kick |
 | Channel 10, CC 102-105 | Hold BLOOM, ENTOMB, DROWN, DESCENT (64 and up is held) |
 
