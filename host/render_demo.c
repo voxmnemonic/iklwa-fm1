@@ -1,4 +1,4 @@
-/* Renders the demo to a WAV: render_demo out.wav [pattern] [seconds] [mode]
+/* Renders a stock project to a WAV: render_demo out.wav [project] [pattern, or 16: its song] [seconds] [mode]
  * mode: 0 all, 1..3 one track alone, 4 with a kick on channel 10 ducking it. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,9 +9,9 @@ static void w32(FILE *f, uint32_t v) { fwrite(&v, 4, 1, f); }
 static void w16(FILE *f, uint16_t v) { fwrite(&v, 2, 1, f); }
 int main(int argc, char **argv)
 {
-    unsigned q = argc > 2 ? (unsigned)atoi(argv[2]) : 0, sec = argc > 3 ? (unsigned)atoi(argv[3]) : 12, mode = argc > 4 ? (unsigned)atoi(argv[4]) : 0;
-    vs_engine_init();
-    vs_pattern_select(q);
+    unsigned pj = argc > 2 ? (unsigned)atoi(argv[2]) : 0, q = argc > 3 ? (unsigned)atoi(argv[3]) : 0, sec = argc > 4 ? (unsigned)atoi(argv[4]) : 12, mode = argc > 5 ? (unsigned)atoi(argv[5]) : 0;
+    vs_engine_init(); vs_engine_load_stock(pj); vs_engine_apply_all();
+    if (q < VS_PATTERNS) vs_pattern_select(q); else vs_state()->song_on = 1;
     if (mode && mode < 4) vs_state()->mute = (uint8_t)(7u & ~(1u << (mode - 1)));
     vs_transport(1);
     unsigned n = sec * VS_SR / B;
@@ -28,6 +28,6 @@ int main(int argc, char **argv)
         for (int k = 0; k < 2 * B; ++k) { long a = labs((long)b[k]); if (a > peak) peak = a; e += (double)b[k] * b[k]; w16(f, (uint16_t)(int16_t)(b[k] >> 8)); }
     }
     fclose(f);
-    printf("pattern %u mode %u: peak %.3f rms %.4f\n", q + 1, mode, peak / 8388608.0, __builtin_sqrt(e / (2.0 * n * B)) / 8388608.0);
+    printf("%.12s, pattern %u mode %u: peak %.3f rms %.4f\n", vs_stock_name(pj), q + 1, mode, peak / 8388608.0, __builtin_sqrt(e / (2.0 * n * B)) / 8388608.0);
     return 0;
 }

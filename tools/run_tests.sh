@@ -1,5 +1,5 @@
 #!/bin/sh
-# Host checks: every demo pattern, the TANK, the sequencer, the clock, every
+# Host checks: the stock projects, the TANK, the sequencer, the clock, every
 # screen, saves and MIDI (all under ASan/UBSan), then a type-check of the
 # assembled device tree.
 set -eu
@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 mkdir -p build
 SAN="-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined"
 for t in render_demo tank_test seq_test clock_test; do gcc $SAN -o build/$t host/$t.c engine/vs_engine.c -lm; done
-for q in 0 1 2 3 4 5 6 7; do ./build/render_demo build/p$q.wav $q 8; done
+for p in 0 1 2; do for q in 0 1 2; do ./build/render_demo build/p$p$q.wav $p $q 8; done; done
 ./build/tank_test
 gcc $SAN -o build/tank_tone_test host/tank_tone_test.c -lm
 ./build/tank_tone_test

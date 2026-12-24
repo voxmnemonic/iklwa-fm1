@@ -269,6 +269,8 @@ static void song_action(int key, uint32_t now)
 /* ---------------- FILES page ---------------- */
 static const char name_chars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-#";
 
+/* The stock projects sit in the last slots, each until one is saved over it */
+#define STOCK_AT (VS_SLOTS - VS_STOCKS)
 /* One of the open list's sounds: 1 saved, 2 built in, 0 empty */
 static int sound_read(unsigned i, struct vs_sound *s)
 {
@@ -280,16 +282,14 @@ static void name_copy(char *d, const char *s) { for (int i = 0; i < VS_NAME_LEN;
 static void files_refresh(void)
 {
     for (unsigned i = 0; i < VS_SLOTS; ++i) {
-        if (ui.bank) {
-            struct vs_sound s; char *nm = ui.slot_name[i]; int n = VS_NAME_LEN;
-            if (!(ui.slot_used[i] = (uint8_t)sound_read(i, &s))) n = 0;
-            else name_copy(nm, s.name);
-            while (n && nm[n - 1] == ' ') --n;
-            nm[n] = 0;
-            continue;
-        }
-        ui.slot_used[i] = 0; ui.slot_name[i][0] = 0;
-        if (ui.hooks.slot_info) ui.slot_used[i] = (uint8_t)(ui.hooks.slot_info(i, ui.slot_name[i]) == 1);
+        struct vs_sound s; const char *from = 0; char *nm = ui.slot_name[i]; int n = VS_NAME_LEN, used = 0;
+        if (ui.bank) { used = sound_read(i, &s); if (used) from = s.name; }
+        else if (ui.hooks.slot_info && ui.hooks.slot_info(i, nm) == 1) { ui.slot_used[i] = 1; continue; }
+        else if (i >= STOCK_AT) { used = 2; from = vs_stock_name(i - STOCK_AT); }
+        if (from) name_copy(nm, from); else n = 0;
+        while (n && nm[n - 1] == ' ') --n;
+        nm[n] = 0;
+        ui.slot_used[i] = (uint8_t)used;
     }
     ui.slots_known = 1;
 }
@@ -375,19 +375,23 @@ static void file_action(int act, uint32_t now)
     }
     if (act == 0) {
         if (!ui.slot_used[slot]) { vs_ui_notice("EMPTY SLOT", now, 1000); return; }
-        int r = ui.hooks.slot_load ? ui.hooks.slot_load((unsigned)slot) : -1;
+        int r = -1;
+        if (ui.slot_used[slot] == 2) {
+            vs_engine_load_stock((unsigned)slot - STOCK_AT); s->slot = (uint8_t)slot; vs_engine_apply_all();
+            if (ui.hooks.save) r = ui.hooks.save();
+        } else if (ui.hooks.slot_load) r = ui.hooks.slot_load((unsigned)slot);
         if (r == 0) { scopy(b, "LOADED ", sizeof b); scat(b, ui.slot_name[slot], sizeof b); ui.loaded_at = now; for (int i = 0; i < VS_TRACKS; ++i) ui.snd_at[i] = 0; }
         else scopy(b, "LOAD FAILED", sizeof b);
         vs_ui_notice(b, now, 1400);
     } else if (act == 1) {
-        if (ui.slot_used[slot] && s->slot != slot && !confirmed(1, now, "SLOT USED: SAVE AGAIN")) return;
+        if (ui.slot_used[slot] && (ui.slot_used[slot] == 2 || s->slot != slot) && !confirmed(1, now, "SLOT USED: SAVE AGAIN")) return;
         int r = ui.hooks.slot_save ? ui.hooks.slot_save((unsigned)slot) : -1;
         if (r == 0) { slot_label(b, slot, sizeof b); scat(b, " SAVED", sizeof b); ui.saved_at = now; }
         else scopy(b, "SAVE FAILED", sizeof b);
         vs_ui_notice(b, now, 1400);
         files_refresh();
     } else if (act == 2) {
-        if (!ui.slot_used[slot]) { vs_ui_notice("ALREADY EMPTY", now, 1000); return; }
+        if (ui.slot_used[slot] != 1) { vs_ui_notice(ui.slot_used[slot] ? "BUILT IN: IT STAYS" : "ALREADY EMPTY", now, 1000); return; }
         if (!confirmed(2, now, "CLEAR SLOT: PRESS AGAIN")) return;
         int r = ui.hooks.slot_erase ? ui.hooks.slot_erase((unsigned)slot) : -1;
         if (r == 0 && s->slot == slot) s->slot = 0xff;
