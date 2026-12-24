@@ -1124,8 +1124,7 @@ static const char *home_line(uint32_t now)
 {
     if ((int32_t)(ui.seam_until - now) > 0) return "YOU FOUND THE SEAM.";
     if (ui.knob_focus < 4 && ui.knob_at && now - ui.knob_at < 2500u)     /* the knob just turned, explained */
-        return ui.undertow ? help_at(HELP_M + undertow_p[ui.knob_focus % 3]) : help_sound(ui.track, SOUND_P(ui.knob_focus));
-    if (now - ui.home_at < 2500u) return ui.undertow ? "OCT: BACK TO THE FILTERS" : "OCT: UNDERTOW, THE TANK'S KNOBS";
+        return help_sound(ui.track, SOUND_P(ui.knob_focus));
     if (ui.possessed) return "DOWN. AND DOWN.";
     if (ui.perf & VS_PERF_DROWN) return "UNDER. ALL OF IT.";
     if (ui.perf & VS_PERF_ENTOMB) return "STAY. STAY.";
@@ -1270,7 +1269,7 @@ static void draw_home(uint32_t now)
 {
     const uint8_t *mp = vs_state()->mparam;
     const int cx = VS_W / 2, hy = mourner(cx, 6, FLOOR, now);
-    /* UNDERTOW: how hard the TANK is pushed. She takes it as he takes BLuDGEON:
+    /* how hard the TANK is pushed, on its FX pages. She takes it as he takes BLuDGEON:
      * static in her face, the screen tearing, her other faces breaking through. */
     const int sink = mp[VS_M_SINK] - 64, over = mp[VS_M_REGEN] - 112, drive = mp[VS_M_NODE] < 32 ? 0 : mp[VS_M_TDRIVE] - 32;   /* 112: 100% */
     const int rage = (drive > 0 ? drive : 0) + (over > 0 ? over * 8 : 0) + 2 * (sink < 0 ? -sink : sink);
@@ -1312,18 +1311,15 @@ static void home_knobs(uint32_t now)
     if (say != shown) { shown = say; shown_at = now; }
     words(say, FLOOR + 3, now - shown_at < 260u ? (int)(now - shown_at) : 260);
     home_filters();
-    /* the knobs: the track's filter, or UNDERTOW; the one turned last is inverted */
+    /* the knobs: the track's FILTER page; the one turned last is inverted */
     for (int k = 0; k < 4; ++k) {
         const int x = k * 60, on = ui.knob_focus == k && now - ui.knob_at < 1500u; const uint8_t c = on ? BG : INK;
-        char v[8] = "TANK", kn[3] = { 'K', (char)('1' + k), 0 };
-        const char *nm = "UNDERTOW";
-        if (!ui.undertow) { nm = vs_param_label((unsigned)ui.track, (unsigned)(VS_CUT + k)); vs_param_format((unsigned)ui.track, (unsigned)(VS_CUT + k), v); }
-        else if (k < 3) { nm = vs_mparam_name(undertow_p[k]); vs_mparam_format(undertow_p[k], v); }
-        else kn[0] = 0;
+        char v[8], kn[3] = { 'K', (char)('1' + k), 0 };
+        vs_param_format((unsigned)ui.track, (unsigned)(VS_CUT + k), v);
         if (on) vs_gfx_rect(x, 210, 59, 30, INK);
-        vs_gfx_text(x + 3, 213, nm, c, 1);
+        vs_gfx_text(x + 3, 213, vs_param_label((unsigned)ui.track, (unsigned)(VS_CUT + k)), c, 1);
         vs_gfx_text(x + 3, 227, kn, c, 1);
-        vs_gfx_text_bold(x + (kn[0] ? 19 : 3), 227, v, c, 1);
+        vs_gfx_text_bold(x + 19, 227, v, c, 1);
     }
 }
 
@@ -1369,7 +1365,7 @@ void vs_ui_draw(uint32_t now)
     hits_update(now);
     if (ui.view == VIEW_BOOT) { draw_boot(now); return; }
     /* a knob turning on HOME: every other frame is the shapes and knobs alone, so they follow the hand */
-    if (ui.view == VIEW_USHER && (ui.frame & 1u) && now - ui.knob_at < 400u && (int32_t)(ui.knob_at - ui.home_at) > 0) { home_knobs(now); return; }
+    if (ui.view == VIEW_USHER && (ui.frame & 1u) && now - ui.knob_at < 400u) { home_knobs(now); return; }
     vs_gfx_clear(BG);
     switch (ui.view) {
     case VIEW_SEQ: draw_seq(now); break;

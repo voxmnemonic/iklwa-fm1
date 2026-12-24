@@ -74,7 +74,6 @@ static struct {
     uint8_t mix_cur;                                  /* MIXER: 0-2 the tracks, then CHOR, TANK, MAIN */
     uint32_t oct_at; uint8_t oct; int8_t brush;       /* OCT: 1 down, 2 bending; BEND page: the level the keys paint */
     uint8_t punch_row;                                /* PUNCH page: the row the steps paint */
-    uint8_t undertow; uint32_t home_at;               /* HOME: its knobs are the TANK's, not the filter's; when that was last said */
 } ui;
 
 /* ------------------------------------------------------------------ */
@@ -463,7 +462,6 @@ static void cat_step(int *page, int pages, int d)
 }
 /* the parameter a sound-page entry edits; HOME has the FILTER page's */
 #define SOUND_P(k) ((ui.view == VIEW_USHER ? VS_CUT : ui.sound_page * 4) + (k))
-static const uint8_t undertow_p[3] = { VS_M_TDRIVE, VS_M_REGEN, VS_M_SINK };
 #define PARAM_NAME(t, p) vs_param_label((unsigned)(t), (unsigned)(p))
 
 /* the grid's knobs: DRIVE, CUTOFF, DECAY (the DRONE: RELEASE), TUNE */
@@ -584,11 +582,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         ui.view = ui.view == VIEW_MIX ? VIEW_SEQ : VIEW_MIX;
     if (press & (1u << VS_B_HOME)) {                         /* HOME: the Usher's room, again: the grid */
         if (ui.view == VIEW_USHER) ui.view = VIEW_SEQ;
-        else { ui.view = VIEW_USHER; ui.knob_focus = 4; ui.home_at = now; }
-    }
-    if (ui.view == VIEW_USHER && !(held & (1u << VS_B_EDIT)) && (press & ((1u << VS_B_OCT_UP) | (1u << VS_B_OCT_DOWN)))) {
-        ui.undertow ^= 1u; ui.knob_focus = 4; ui.home_at = now;      /* its other knobs, as OCT does on ENV, FX and LFO */
-        press &= ~((1u << VS_B_OCT_UP) | (1u << VS_B_OCT_DOWN));
+        else { ui.view = VIEW_USHER; ui.knob_focus = 4; ui.knob_at = 0; }
     }
     if (press & (1u << VS_B_OCT_DOWN)) {
         if (held & (1u << VS_B_EDIT)) {                     /* EDIT + OCT-: clear this track (press twice) */
@@ -753,11 +747,6 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         if (in->enc[4]) ui.cr_mode = (uint8_t)((ui.cr_mode + (in->enc[4] > 0 ? 1 : 6)) % 7);
         for (int k = 2; k < 6; ++k) mapped.enc[k] = 0;
         for (int k = 0; k < 3; ++k) if (in->enc[2 + k]) ui.knob_focus = (uint8_t)k;
-    } else
-    if (ui.view == VIEW_USHER && ui.undertow) {   /* UNDERTOW: K1 DRIVE, K2 REGEN, K3 SINK: the tank (else the track's FILTER, below) */
-        for (int k = 0; k < 3; ++k)
-            if (in->enc[2 + k]) { vs_mparam_set(undertow_p[k], st->mparam[undertow_p[k]] + accel(2 + k, in->enc[2 + k], now)); ui.knob_focus = (uint8_t)k; ui.knob_at = now; }
-        for (int k = 2; k < 6; ++k) mapped.enc[k] = 0;
     } else
     if (ui.view == VIEW_LINK) {                   /* what it takes from CUdGEL */
         static const uint8_t bit[4] = { VS_LINK_CLOCK, VS_LINK_PATTERN, 0, VS_LINK_MOVES };

@@ -1,5 +1,5 @@
-/* Host test: HOME's knobs. The selected track's FILTER, OCT to the TANK's
- * UNDERTOW and back, a held OCT still a bend, and what the pictures read. */
+/* Host test: HOME's knobs. The selected track's FILTER, OCT as on
+ * the grid, and what the pictures read. */
 #include <stdio.h>
 #include <string.h>
 #include "../engine/vs_engine.h"
@@ -26,17 +26,10 @@ int main(void)
             CHECK(!memcmp(&was, s, sizeof was), "track %d K%d changed something else too", t, k + 1);
         }
     }
-    tap(VS_B_OCT_UP);
-    for (int k = 0; k < 4; ++k) {
-        struct vs_state was = *s; knob(k, 1);
-        if (k < 3) { CHECK(s->mparam[tank[k]] == was.mparam[tank[k]] + 1, "UNDERTOW K%d did not turn", k + 1); was.mparam[tank[k]] = s->mparam[tank[k]]; }
-        CHECK(!memcmp(&was, s, sizeof was), "UNDERTOW K%d changed something else", k + 1);
-    }
-    /* a held OCT bends, and does not flip the knobs */
+    /* OCT: a tap leaves the knobs alone, a held one bends */
+    { struct vs_state was = *s; tap(VS_B_OCT_UP); CHECK(!memcmp(&was, s, sizeof was), "a tap of OCT changed a setting"); }
+    { const int v = s->param[VS_DRONE_T][VS_CUT]; knob(0, -1); CHECK(s->param[VS_DRONE_T][VS_CUT] == v - 1, "after OCT, K1 is no longer the cutoff"); }
     in.buttons = 1u << VS_B_OCT_UP; ms(1500); CHECK(vs_bend_now(VS_DRONE_T) > 0, "a held OCT no longer bends on HOME"); in.buttons = 0; ms(900);
-    { const int v = s->mparam[VS_M_REGEN]; knob(1, 1); CHECK(s->mparam[VS_M_REGEN] == v + 1, "holding OCT flipped the knobs"); }
-    tap(VS_B_OCT_DOWN);
-    { const int v = s->param[VS_DRONE_T][VS_CUT]; knob(0, -1); CHECK(s->param[VS_DRONE_T][VS_CUT] == v - 1, "OCT does not come back to the filter"); }
     /* the moving line: the cutoff itself, as the envelope takes it */
     s->param[VS_BASS_T][VS_CUT] = 20; vs_param_set(VS_BASS_T, VS_ENVAMT, 120); vs_param_set(VS_BASS_T, VS_FSUS, 0); vs_param_set(VS_BASS_T, VS_FDEC, 40); vs_param_set(VS_BASS_T, VS_SUS, 127);
     vs_hold(1); vs_trigger_note(VS_BASS_T, 100, 0);
