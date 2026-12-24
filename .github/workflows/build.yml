@@ -1,5 +1,5 @@
 # Builds the synth's firmware (.fwsc) on GitHub's Windows machines. Pull requests get the tests and a full build. Run it by hand
-# on any branch to publish: the file goes to the 'unnamed-preview' branch.
+# on any branch to publish: the file goes to the 'dagger-preview' branch.
 name: Build firmware
 
 on:
@@ -15,7 +15,7 @@ permissions:
 
 env:
   # The firmware file people download. Bump the number for a new release.
-  FW_NAME: UNNAMED-FM1.fwsc
+  FW_NAME: DAGGeR-FM1.fwsc
   # Largest image that fits the FM-1's app area (see docs/BUILDING.md, "Limits").
   FLASH_LIMIT: 453921
   # Free heap the FM-1 needs to boot: 117 KB (see docs/BUILDING.md, "Limits").
@@ -188,11 +188,11 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: unnamed-${{ github.sha }}
+          name: dagger-${{ github.sha }}
           path: out/
           if-no-files-found: error
 
-  # A manual run, on any branch: its firmware goes to 'unnamed-preview', so a
+  # A manual run, on any branch: its firmware goes to 'dagger-preview', so a
   # build can be tried before merging.
   preview:
     needs: build
@@ -203,15 +203,15 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: unnamed-${{ github.sha }}
+          name: dagger-${{ github.sha }}
           path: out
-      - name: Push to the unnamed-preview branch
+      - name: Push to the dagger-preview branch
         run: |
-          mkdir pub && cd pub && git init -q -b unnamed-preview
+          mkdir pub && cd pub && git init -q -b dagger-preview
           cp "../out/${FW_NAME}" .
-          printf '# UNNAMED, a synth for the FM-1: preview firmware\n\nBuild %s from %s.\n' "${GITHUB_SHA:0:12}" "${GITHUB_REF_NAME}" > README.md
+          printf '# DAGGeR, a synth for the FM-1: preview firmware\n\nBuild %s from %s.\n' "${GITHUB_SHA:0:12}" "${GITHUB_REF_NAME}" > README.md
           git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
             commit -q -m "Preview build ${GITHUB_SHA:0:12} from ${GITHUB_REF_NAME}"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" unnamed-preview
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" dagger-preview
 

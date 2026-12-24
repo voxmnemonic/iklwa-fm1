@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * UNNAMED (working title): the synth sibling of CUdGEL for the M-VAVE FM-1.
+ * DAGGeR: the synth sibling of CUdGEL for the M-VAVE FM-1.
  * BASS, LEAD and DRONE, a chorus, and the TANK: a feedback reverb you play.
  * Portable C (no libc math): builds for the FM-1, the host test harness
  * and the WebAssembly preview. */
@@ -116,6 +116,15 @@ enum { VS_LINK_CLOCK = 1, VS_LINK_PATTERN = 2, VS_LINK_MOVES = 4 };
 #define VS_SLOTS 16
 #define VS_NAME_LEN 12
 
+/* One track's sound on its own, as the FILES page stores it: everything ENV
+ * and LFO set, and how far and fast the track bends. A save has its own
+ * version (VS_SND_VERSION in firmware/screen.c). */
+struct vs_sound {
+    char name[VS_NAME_LEN];
+    uint8_t param[VS_NPARAM], lfo[2][4], bend[2];
+};
+#define VS_BUILTIN 6                /* sounds each track ships with, in its first slots */
+
 /* Performance moves, held from the panel, the lane or CUdGEL: the same keys as
  * its SWARM, RELAPSE, RUPTURE and POSSESSED. They all play the TANK. */
 enum { VS_PERF_BLOOM = 1, VS_PERF_ENTOMB = 2, VS_PERF_DROWN = 4, VS_PERF_DESCENT = 8 };
@@ -178,6 +187,7 @@ int vs_bend_now(unsigned track);                   /* semitones, Q8 */
 /* --- Read-back for the UI --- */
 unsigned vs_track_position(unsigned track);        /* current step index */
 unsigned vs_track_activity(unsigned track);        /* 0..255 envelope for meters */
+unsigned vs_cut_now(unsigned track);               /* 0..127: where its filter is, envelope, LFOs, locks and duck included */
 unsigned vs_track_hits(unsigned track);            /* counts triggers (wraps at 256): a change = a new hit */
 unsigned vs_output_peak(void);                     /* 0..255 */
 
@@ -186,6 +196,10 @@ VS_AUDIO_CODE void vs_render(int32_t *out_q23, unsigned frames); /* interleaved 
 
 /* --- Text helpers for the UI --- */
 const char *vs_param_name(unsigned p);
+/* A track's sound: read it (its name is left alone), use it, or a built-in one */
+void vs_sound_get(unsigned track, struct vs_sound *s);
+void vs_sound_set(unsigned track, const struct vs_sound *s);
+int vs_sound_builtin(unsigned track, unsigned i, struct vs_sound *s);   /* 0: there is none at i */
 /* The nine sound pages: page p holds parameters p * 4 .. p * 4 + 3. */
 const char *vs_sound_page(unsigned track, unsigned page);
 const char *vs_param_label(unsigned track, unsigned p);

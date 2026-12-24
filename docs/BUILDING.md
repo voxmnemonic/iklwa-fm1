@@ -14,7 +14,8 @@ tools/      assemble_firmware.sh, run_tests.sh, doc_screens.sh, gen_tables.py
 ## Tests
 
 `tools/run_tests.sh` (Linux, gcc and clang, about a minute; downloads fm1_open on the first run) runs every host check: the
-demo patterns, the TANK, the voices, the bends, the sequencer, the clock, every screen, saves and MIDI, under ASan/UBSan, then a type-check of the
+demo patterns, the TANK, the voices, the bends, the built-in sounds, HOME's knobs, the sequencer, the clock, every screen,
+saves and MIDI, under ASan/UBSan, then a type-check of the
 assembled device tree. `tools/doc_screens.sh` (needs Python's Pillow) makes the guide's pictures.
 
 ## Firmware
@@ -25,7 +26,7 @@ SHA-256, and builds M-VAVE's [fm1_open](https://github.com/M-VAVE/fm1_open) at a
 | Trigger | What happens |
 |---|---|
 | Pull request | The tests and a full build. Nothing is published |
-| *Actions > Build firmware > Run workflow*, on any branch | The same, and `UNNAMED-FM1.fwsc` goes to the `unnamed-preview` branch |
+| *Actions > Build firmware > Run workflow*, on any branch | The same, and `DAGGeR-FM1.fwsc` goes to the `dagger-preview` branch |
 
 The build's summary shows the flash and heap left. There is no release job yet.
 

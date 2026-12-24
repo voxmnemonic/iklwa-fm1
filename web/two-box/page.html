@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<title>CUdGEL and Unnamed, linked</title>
-<meta name="claude:search" content="Two playable FM-1 synths in the browser, linked by a cable: CUdGEL, a drum machine in black on red, and Unnamed, its synth sibling in red on black with bass, lead, drone and a feedback reverb. Press play, tap a screen to choose which box the keys, knobs and buttons control, and hold the move keys to perform. A groovebox, sequencer and firmware preview.">
+<title>CUdGEL and DAGGeR, linked</title>
+<meta name="claude:search" content="Two playable FM-1 synths in the browser, linked by a cable: CUdGEL, a drum machine in black on red, and DAGGeR, its synth sibling in red on black with bass, lead, drone and a feedback reverb. Press play, tap a screen to choose which box the keys, knobs and buttons control, and hold the move keys to perform. A groovebox, sequencer and firmware preview.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&display=swap">
 <style>
@@ -39,19 +39,19 @@ input{width:100%;height:30px;accent-color:var(--red);margin:0}
 <header><h1>Two boxes, one cable</h1><button class="main" id="go">Start both</button><button class="main ghost" id="cable" aria-pressed="true">Cable in</button></header>
 <div class="boxes">
 <button class="box" id="b0" aria-pressed="false"><canvas width="240" height="240" id="c0"></canvas><b>CUdGEL <span>drums</span></b></button>
-<button class="box" id="b1" aria-pressed="true"><canvas width="240" height="240" id="c1"></canvas><b>Unnamed <span>synths</span></b></button></div>
-<div class="vol"><input type="range" id="v0" min="0" max="100" value="70" aria-label="CUdGEL volume"><input type="range" id="v1" min="0" max="100" value="80" aria-label="Unnamed volume"></div>
+<button class="box" id="b1" aria-pressed="true"><canvas width="240" height="240" id="c1"></canvas><b>DAGGeR <span>synths</span></b></button></div>
+<div class="vol"><input type="range" id="v0" min="0" max="100" value="70" aria-label="CUdGEL volume"><input type="range" id="v1" min="0" max="100" value="80" aria-label="DAGGeR volume"></div>
 <section class="panel" aria-label="FM-1 panel">
-<p id="say" role="status">The panel below plays Unnamed. Tap a screen to switch.</p>
+<p id="say" role="status">The panel below plays DAGGeR. Tap a screen to switch.</p>
 <div class="knobs" id="knobs"></div><div class="btns" id="btns"></div><div class="pads blk" id="blk"></div><div class="pads wht" id="wht"></div></section>
 <ul class="how">
-<li><b>Hold a move</b> on Unnamed: BLOOM, ENTOMB, DROWN. Hold LFO for DESCENT. On CUdGEL, SWARM, RELAPSE and RUPTURE set them off here too.</li>
+<li><b>Hold a move</b> on DAGGeR: BLOOM, ENTOMB, DROWN. Hold LFO for DESCENT. On CUdGEL, SWARM, RELAPSE and RUPTURE set them off here too.</li>
 <li><b>Change pattern</b> on CUdGEL: hold HOME and tap a step. Both boxes change together at the bar.</li>
 <li><b>Hold a step</b> and drag SELECT for its length, K4 for its note. On DRONE, keys 4 to 8 pick its stack.</li>
-<li><b>Pull the cable</b> and Unnamed carries on with its own clock, ducking to the beat.</li>
+<li><b>Pull the cable</b> and DAGGeR carries on with its own clock, ducking to the beat.</li>
 <li><b>In this demo</b> CUdGEL's own BASS and 2OSC start muted, so the synths have the room. Hold EDIT and tap the track to bring them back.</li>
 <li><b>On a computer</b> use Q to I and A to K for the steps, 1 to minus for the upper row, space to play. Right-click a button to keep it held.</li>
-<li><b>Source:</b> both are GPL-3.0, on <a style="color:#ff5a5f" href="https://github.com/voxmnemonic/CUdGEL/tree/claude/unnamed-synth">GitHub</a>.</li>
+<li><b>Source:</b> both are GPL-3.0, on <a style="color:#ff5a5f" href="https://github.com/voxmnemonic/unnamed-fm1">GitHub</a>.</li>
 </ul></main>
 <script>
 {
@@ -65,7 +65,7 @@ const S=[nw(),nw()];let ex=[],cur=1,cable=true,ac=null,playing=false;const t0=pe
 const say=t=>$("say").textContent=t;
 Promise.all(WASM.map(b=>WebAssembly.instantiate(Uint8Array.from(atob(b),c=>c.charCodeAt(0)),{}))).then(r=>{ex=r.map(x=>x.instance.exports);ex.forEach(e=>e.vsw_init());ex[0].vsw_mute(0x44);ex[0].vsw_link(1);
  /* skip both boot screens */ S.forEach(s=>s.tb|=1);frame();}).catch(()=>say("This browser could not start the firmware."));
-function pick(i){S[cur].keys=S[cur].btns=0;cur=i;[0,1].forEach(k=>$("b"+k).setAttribute("aria-pressed",k===i));say("The panel below plays "+(i?"Unnamed":"CUdGEL")+". Tap a screen to switch.");
+function pick(i){S[cur].keys=S[cur].btns=0;cur=i;[0,1].forEach(k=>$("b"+k).setAttribute("aria-pressed",k===i));say("The panel below plays "+(i?"DAGGeR":"CUdGEL")+". Tap a screen to switch.");
  blk.forEach((e,j)=>e.textContent=NAMES[i][j]);btn.forEach((e,j)=>e.classList.toggle("down",!!(S[i].latch>>j&1)));}
 const hold=(el,on,off)=>{el.addEventListener("pointerdown",e=>{if(e.button)return;on();el.classList.add("down");try{el.setPointerCapture(e.pointerId)}catch(_){}});const u=()=>{off();el.classList.remove("down")};["pointerup","pointercancel"].forEach(n=>el.addEventListener(n,u));el.addEventListener("contextmenu",e=>e.preventDefault());};
 const mk=(p,t)=>{const b=document.createElement("button");b.textContent=t;$(p).append(b);return b};
@@ -82,8 +82,8 @@ KN.forEach(([n,i])=>{const d=document.createElement("div");d.className="knob";d.
 const map={};[..."qwertyui","asdfghjk"].join("").split("").forEach((c,i)=>map[c]=WHITE[i]);[..."1234567890-"].forEach((c,i)=>map[c]=BLACK[i]);
 addEventListener("keydown",e=>{if(e.metaKey||e.ctrlKey||e.target.matches("input"))return;const c=e.key.toLowerCase();if(c in map){if(!e.repeat){S[cur].keys|=1<<map[c];S[cur].tk|=1<<map[c]}e.preventDefault()}else if(c===" "){if(!e.repeat)start();e.preventDefault()}});
 addEventListener("keyup",e=>{const c=e.key.toLowerCase();if(c in map)S[cur].keys&=~(1<<map[c]);if(c===" ")e.preventDefault()});
-$("cable").addEventListener("click",()=>{cable=!cable;ex[0].vsw_link(cable?1:0);$("cable").textContent=cable?"Cable in":"Cable out";$("cable").setAttribute("aria-pressed",cable);say(cable?"Linked. Unnamed joins at the next four-bar line, or when you press start.":"Alone. Unnamed keeps its own time now.");});
-/* CUdGEL's link packets go into Unnamed's MIDI input, block by block, as on the cable */
+$("cable").addEventListener("click",()=>{cable=!cable;ex[0].vsw_link(cable?1:0);$("cable").textContent=cable?"Cable in":"Cable out";$("cable").setAttribute("aria-pressed",cable);say(cable?"Linked. DAGGeR joins at the next four-bar line, or when you press start.":"Alone. DAGGeR keeps its own time now.");});
+/* CUdGEL's link packets go into DAGGeR's MIDI input, block by block, as on the cable */
 function block(){const a=new Int32Array(ex[0].memory.buffer,ex[0].vsw_render(),256);
  if(cable){const p=new Uint32Array(ex[0].memory.buffer,ex[0].vsw_link_take(),64);for(let i=1;i<=p[0];i++){const w=p[i],s=w>>>8&255;ex[1].vsw_midi(s,w>>>16&127,w>>>24&127,s>=0xf8?1:(s&0xf0)===0xc0?2:3)}}
  return[a,new Int32Array(ex[1].memory.buffer,ex[1].vsw_render_timed(),256)];}

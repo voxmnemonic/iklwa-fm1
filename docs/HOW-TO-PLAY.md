@@ -1,6 +1,6 @@
 # How to play it
 
-Unnamed (a working title) turns the M-VAVE FM-1 into a three-track synth: **BASS**, **LEAD** and **DRONE**, a chorus, and
+DAGGeR turns the M-VAVE FM-1 into a three-track synth: **BASS**, **LEAD** and **DRONE**, a chorus, and
 the **TANK**, a feedback reverb you play. The screen is red on black.
 
 When it starts, press any key to skip the boot screen.
@@ -187,14 +187,40 @@ accents, ALL mixes them. Tap the same key again to undo it, or another key to ad
 loads, **2** saves (so does SAVE again), **3** clears the slot, **4** starts an empty project with the same sounds. When
 something needs confirming, the screen asks you to press again.
 
+### Sounds
+
+<img src="screens/sounds.png" width="240" alt="LEAD's sounds">
+
+Each track also has 16 places for sounds, apart from the projects, so a sound you like can go into any project. On FILES, tap
+the track's **black key** (1-3). **OCT+/-** or the PRESETS knob also moves through the lists: projects, BASS, LEAD, DRONE.
+
+- **K1** picks a place. White key **1** loads it, **2** saves the track's sound there (so does SAVE), **3** clears it.
+- **K3** and **K4** write the name, as for a project.
+- **4 is BACK:** the track as it was when you opened its list. Try as many as you like, playing or stopped.
+- The track's black key again plays it. When stopped, loading plays it too.
+
+The first six places start with a built-in sound. You can save over one; clear the place and the built-in is back. The small
+square marks the one you loaded or saved last.
+
+A sound is everything on the track's ENV pages, its two LFOs, and its bend RANGE and SLIDE. Notes, locks, the effects and the
+mix stay as they are. A sound you load is part of the project, so save the project too if you want it there next time.
+
 **Nothing saves by itself.** After a save or a load, the FM-1 starts up with that project next time.
 
 ## Home (HOME)
 
-<img src="screens/home.png" width="240" alt="The HOME page">
+<img src="screens/home.png" width="240" alt="HOME: She Who Weeps, the three tracks' filter shapes, and the knobs"> <img src="screens/face0.png" width="240" alt="Another of her faces glitching in">
 
-The Mourner, full screen. **UNDERTOW** along the bottom puts the TANK's DRIVE, REGEN and SINK on K1-K3. Press HOME again to
-go back.
+She Who Weeps, and every track's filter. Press HOME again to go back.
+
+**The filters:** black keys 1-3 or the main encoder pick the track. **K1** is its cutoff, **K2** its resonance, **K3** how far the
+filter envelope moves it, and **K4** DUCK>CUT, or on LEAD the filter TYPE. They are the settings of the FILTER page on ENV.
+The three shapes follow the knobs as you turn. While a track sounds, the upright line in its shape shows where the cutoff is at
+that moment, moved by the envelope, LFOs, locks and duck.
+
+Now and then another of her faces glitches through. The harder you push the TANK (REGEN on its FX page, DRIVE and SINK on
+NODE), the worse she takes it: static in her face, the screen tearing, and her other faces breaking through. During DESCENT the
+scream stays.
 
 ## With a drum machine
 

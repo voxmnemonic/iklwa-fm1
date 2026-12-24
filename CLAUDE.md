@@ -1,6 +1,6 @@
-# Unnamed (working title): synth firmware for the M-VAVE FM-1
+# DAGGeR: synth firmware for the M-VAVE FM-1
 
-Read docs/BUILDING.md first. Vox will name it; the name is on the boot and LINK screens (ui/vs_draw.h), README and CI.
+Read docs/BUILDING.md first. The name is spelled **DAGGeR**, small e; it is on the boot and LINK screens (ui/vs_draw.h), README and CI.
 - A separate firmware from CUdGEL (voxmnemonic/CUdGEL, drums), with its own repository, docs, builds and releases. Never
   change CUdGEL from here. The two still feel alike: same page, same button, same gesture; a new gesture must not mean
   something else there.

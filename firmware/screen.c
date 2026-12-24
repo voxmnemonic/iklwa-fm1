@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * UNNAMED (working title): FM-1 device glue, from CUdGEL's. Replaces fm1_open's app/screen.c.
+ * DAGGeR: FM-1 device glue, from CUdGEL's. Replaces fm1_open's app/screen.c.
  *
  * The SDK's main loop calls groove_screen_init() once and
  * groove_screen_control() repeatedly from the control task. This file:
@@ -35,6 +35,14 @@
 #define VS_PROJ_BASE    (VS_FLASH_BASE + 2u * VS_SLOT_BYTES)
 _Static_assert(GROOVE_SAMPLE_OFFSET + (2u + VS_SLOTS) * 3u * 4096u <= GROOVE_LIBRARY_OFFSET,
                "project slots overlap the stock voice library");
+
+/* Then the tracks' own sounds, VS_SLOTS each: a sector apiece, so a power cut
+ * while saving one cannot touch another. */
+#define VS_SND_MAGIC    0x53444e55u   /* "UNDS" */
+#define VS_SND_VERSION  1u            /* struct vs_sound */
+#define VS_SND_BASE     (VS_PROJ_BASE + VS_SLOTS * VS_SLOT_BYTES)
+_Static_assert(GROOVE_SAMPLE_OFFSET + ((2u + VS_SLOTS) * 3u + VS_TRACKS * VS_SLOTS) * 4096u <= GROOVE_LIBRARY_OFFSET,
+               "sounds overlap the stock voice library");
 
 struct vs_header { uint32_t magic, version, sequence, size, crc; };
 _Static_assert(sizeof(struct vs_header) + sizeof(struct vs_state) <= VS_SLOT_BYTES, "save slot too small");
@@ -155,6 +163,26 @@ static int project_info(unsigned slot, char name[13])
     for (int i = 0; i < n; ++i) name[i] = (raw[i] >= 0x20 && raw[i] <= 0x5f) ? raw[i] : '?';
     name[n] = 0;
     return 1;
+}
+
+/* ---------------- A track's sounds ---------------- */
+static int sound_store(unsigned n, struct vs_sound *s, int act)
+{
+    const uint32_t at = VS_SND_BASE + n * FM1_FLASH_SECTOR_BYTES;
+    struct vs_header h;
+    if (n >= VS_TRACKS * VS_SLOTS || fm1_flash_size() < VS_SND_BASE + VS_TRACKS * VS_SLOTS * FM1_FLASH_SECTOR_BYTES) return -1;
+    if (act == VS_SND_READ)
+        return fm1_flash_read(at, &h, sizeof h) == FM1_FLASH_OK && h.magic == VS_SND_MAGIC && h.version == VS_SND_VERSION && h.size == sizeof *s
+            && fm1_flash_read(at + sizeof h, s, sizeof *s) == FM1_FLASH_OK && vs_crc32(s, sizeof *s) == h.crc ? 0 : -1;
+    vs_flash_busy(1);
+    int r = fm1_flash_erase(at);
+    if (r == FM1_FLASH_OK && act == VS_SND_WRITE) {
+        h = (struct vs_header){ VS_SND_MAGIC, VS_SND_VERSION, 0, sizeof *s, vs_crc32(s, sizeof *s) };
+        r = fm1_flash_write(at + sizeof h, s, sizeof *s);
+        if (r == FM1_FLASH_OK) r = fm1_flash_write(at, &h, sizeof h);    /* last: a cut write leaves an empty slot */
+    }
+    vs_flash_busy(0);
+    return r == FM1_FLASH_OK ? 0 : -1;
 }
 
 #include "velvet/vs_midi.h"   /* vs_device_midi: CUdGEL's link, clock, keyboards */
@@ -298,7 +326,7 @@ void groove_screen_init(void)
     progress(1, 0xFC00);                       /* orange */
     storage_load();
     progress(2, 0xFFE0);                       /* yellow */
-    static const struct vs_ui_hooks hooks = { storage_save, project_save, project_load, project_erase, project_info };
+    static const struct vs_ui_hooks hooks = { storage_save, project_save, project_load, project_erase, project_info, sound_store };
     vs_ui_init(&hooks);
     progress(3, 0x07E0);                       /* green */
     struct fm1_audio_stats a;

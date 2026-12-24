@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * UNNAMED (working title): panel logic, CUdGEL's button for button.
+ * DAGGeR: panel logic, CUdGEL's button for button.
  * Look: its negative, red type on black (drawn in vs_draw.h). */
 #include "vs_ui.h"
 #include "vs_gfx.h"
@@ -13,7 +13,7 @@ static const uint8_t black_keys[11] = { 1,3,5,8,10,13,15,17,20,22,25 };
 #define N_FX 5
 static const char *const fx_pages[N_FX] = { "CHORUS", "TANK", "NODE", "DUCK", "OUTPUT" };
 
-/* The Mourner's lines: all original. Up to three lines of 23 characters. */
+/* She Who Weeps's lines: all original. Up to three lines of 23 characters. */
 static const char *const usher_lines[] = {
     "THE WATER REMEMBERS\nEVERY NOTE.",
     "SHE WAS SINGING\nBEFORE YOU CAME IN.",
@@ -49,6 +49,10 @@ static struct {
     int file_cur, name_pos;
     int confirm_key; uint32_t confirm_until;           /* armed double-press action */
     char slot_name[VS_SLOTS][13]; uint8_t slot_used[VS_SLOTS], slots_known;
+    /* its other three lists: each track's sounds */
+    uint8_t bank, snd_at[VS_TRACKS];                    /* 0 projects, 1-3 a track; the slot + 1 each track's sound came from */
+    char snd_name[VS_NAME_LEN];
+    struct vs_sound was;                                /* the track as it was when its list opened, for BACK */
     /* SCL / ARP: a tap opens BASS / MIXER, held with a step key they edit */
     uint32_t scl_at, arp_at; uint8_t scl_used, arp_used;
     uint32_t edit_at; uint8_t edit_used, keys;          /* a tap of EDIT = KEYS mode */
@@ -265,23 +269,57 @@ static void song_action(int key, uint32_t now)
 /* ---------------- FILES page ---------------- */
 static const char name_chars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-#";
 
+/* One of the open list's sounds: 1 saved, 2 built in, 0 empty */
+static int sound_read(unsigned i, struct vs_sound *s)
+{
+    const unsigned t = ui.bank - 1u;
+    if (ui.hooks.sound && ui.hooks.sound(t * VS_SLOTS + i, s, VS_SND_READ) == 0) return 1;
+    return vs_sound_builtin(t, i, s) ? 2 : 0;
+}
+static void name_copy(char *d, const char *s) { for (int i = 0; i < VS_NAME_LEN; ++i) d[i] = s[i]; }
 static void files_refresh(void)
 {
     for (unsigned i = 0; i < VS_SLOTS; ++i) {
+        if (ui.bank) {
+            struct vs_sound s; char *nm = ui.slot_name[i]; int n = VS_NAME_LEN;
+            if (!(ui.slot_used[i] = (uint8_t)sound_read(i, &s))) n = 0;
+            else name_copy(nm, s.name);
+            while (n && nm[n - 1] == ' ') --n;
+            nm[n] = 0;
+            continue;
+        }
         ui.slot_used[i] = 0; ui.slot_name[i][0] = 0;
         if (ui.hooks.slot_info) ui.slot_used[i] = (uint8_t)(ui.hooks.slot_info(i, ui.slot_name[i]) == 1);
     }
     ui.slots_known = 1;
 }
 
+/* Open a list: 0 the projects, 1-3 a track's sounds */
+static void file_bank(int b)
+{
+    ui.bank = (uint8_t)b; ui.confirm_key = -1; ui.name_pos = 0;
+    ui.file_cur = vs_state()->slot < VS_SLOTS ? vs_state()->slot : 0;
+    if (b) {
+        const int t = b - 1, at = ui.snd_at[t];
+        ui.track = t; ui.file_cur = at ? at - 1 : 0;
+        const char *n = vs_track_name((unsigned)t);
+        for (int i = 0; i < VS_NAME_LEN; ++i) ui.snd_name[i] = *n ? *n++ : ' ';
+        struct vs_sound s;
+        if (at && sound_read((unsigned)at - 1u, &s)) name_copy(ui.snd_name, s.name);
+        vs_sound_get((unsigned)t, &ui.was);
+    }
+    files_refresh();
+}
+static char *file_name(void) { return ui.bank ? ui.snd_name : vs_state()->name; }
+
 static void name_char(int d)
 {
-    struct vs_state *s = vs_state();
+    char *nm = file_name();
     int n = (int)sizeof name_chars - 1, k = 0;
-    while (k < n && name_chars[k] != s->name[ui.name_pos]) ++k;
+    while (k < n && name_chars[k] != nm[ui.name_pos]) ++k;
     if (k >= n) k = 0;
     k = (k + d + n) % n;
-    s->name[ui.name_pos] = name_chars[k];
+    nm[ui.name_pos] = name_chars[k];
 }
 
 static void slot_label(char *b, int slot, int bmax)
@@ -299,17 +337,46 @@ static int confirmed(int key, uint32_t now, const char *ask)
     return 0;
 }
 
-/* 0 LOAD, 1 SAVE, 2 CLEAR, 3 NEW */
+/* 0 LOAD, 1 SAVE, 2 CLEAR, 3 NEW; in a track's sounds 3 is BACK */
 static void file_action(int act, uint32_t now)
 {
     struct vs_state *s = vs_state();
     int slot = ui.file_cur;
     char b[32];
     possess(0, now);
+    if (ui.bank) {
+        const unsigned t = ui.bank - 1u, n = t * VS_SLOTS + (unsigned)slot;
+        const int used = ui.slot_used[slot];
+        uint8_t *at = &ui.snd_at[t];
+        struct vs_sound snd;
+        int r = 0;
+        slot_label(b, slot, sizeof b);
+        if (act == 0) {
+            if (!sound_read((unsigned)slot, &snd)) { vs_ui_notice("EMPTY SLOT", now, 1000); return; }
+            vs_sound_set(t, &snd); name_copy(ui.snd_name, snd.name); *at = (uint8_t)(slot + 1);
+            scopy(b, "LOADED ", sizeof b); scat(b, ui.slot_name[slot], sizeof b);
+        } else if (act == 1) {
+            if (used && (used == 2 || *at != slot + 1) && !confirmed(1, now, "SLOT USED: SAVE AGAIN")) return;
+            vs_sound_get(t, &snd); name_copy(snd.name, ui.snd_name);
+            r = ui.hooks.sound ? ui.hooks.sound(n, &snd, VS_SND_WRITE) : -1;
+            if (r == 0) { *at = (uint8_t)(slot + 1); ui.saved_at = now; scat(b, " SAVED", sizeof b); }
+            else scopy(b, "SAVE FAILED", sizeof b);
+        } else if (act == 2) {
+            if (used != 1) { vs_ui_notice(used ? "BUILT IN: IT STAYS" : "ALREADY EMPTY", now, 1000); return; }
+            if (!confirmed(2, now, "CLEAR SLOT: PRESS AGAIN")) return;
+            r = ui.hooks.sound(n, &snd, VS_SND_ERASE);
+            if (*at == slot + 1) *at = 0;
+            scat(b, r == 0 ? " CLEARED" : " CLEAR FAILED", sizeof b);
+        } else { vs_sound_set(t, &ui.was); *at = 0; scopy(b, "BACK AS IT WAS", sizeof b); }
+        if (act == 0 || act == 3) { if (!vs_running()) vs_trigger(t, 100); }   /* hear it */
+        vs_ui_notice(b, now, 1400);
+        files_refresh();
+        return;
+    }
     if (act == 0) {
         if (!ui.slot_used[slot]) { vs_ui_notice("EMPTY SLOT", now, 1000); return; }
         int r = ui.hooks.slot_load ? ui.hooks.slot_load((unsigned)slot) : -1;
-        if (r == 0) { scopy(b, "LOADED ", sizeof b); scat(b, ui.slot_name[slot], sizeof b); ui.loaded_at = now; }
+        if (r == 0) { scopy(b, "LOADED ", sizeof b); scat(b, ui.slot_name[slot], sizeof b); ui.loaded_at = now; for (int i = 0; i < VS_TRACKS; ++i) ui.snd_at[i] = 0; }
         else scopy(b, "LOAD FAILED", sizeof b);
         vs_ui_notice(b, now, 1400);
     } else if (act == 1) {
@@ -332,6 +399,7 @@ static void file_action(int act, uint32_t now)
         vs_transport(0);
         vs_engine_new_project();
         vs_engine_apply_all();
+        for (int i = 0; i < VS_TRACKS; ++i) ui.snd_at[i] = 0;
         files_refresh();
         vs_ui_notice("NEW PROJECT: EMPTY", now, 1400);
     }
@@ -392,8 +460,8 @@ static void cat_step(int *page, int pages, int d)
 {
     *page = (*page + d + pages) % pages; ui.knob_focus = 4;
 }
-/* the parameter a sound-page entry edits */
-#define SOUND_P(k) (ui.sound_page * 4 + (k))
+/* the parameter a sound-page entry edits; HOME has the FILTER page's */
+#define SOUND_P(k) ((ui.view == VIEW_USHER ? VS_CUT : ui.sound_page * 4) + (k))
 #define PARAM_NAME(t, p) vs_param_label((unsigned)(t), (unsigned)(p))
 
 /* the grid's knobs: DRIVE, CUTOFF, DECAY (the DRONE: RELEASE), TUNE */
@@ -485,6 +553,11 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         if (press & (1u << VS_B_OCT_DOWN)) vs_octave((unsigned)ui.track, -1);
         press &= ~((1u << VS_B_OCT_UP) | (1u << VS_B_OCT_DOWN));
     }
+    if (ui.view == VIEW_FILE && !(held & (1u << VS_B_EDIT))) {   /* FILES: OCT or the PRESETS knob: projects, then each track's sounds */
+        const int up = (press >> VS_B_OCT_UP & 1u) || in->enc[6] > 0, down = (press >> VS_B_OCT_DOWN & 1u) || in->enc[6] < 0;
+        if (up || down) file_bank((ui.bank + (up ? 1 : VS_TRACKS)) % (VS_TRACKS + 1));
+        press &= ~((1u << VS_B_OCT_UP) | (1u << VS_B_OCT_DOWN));
+    }
     if (ui.view == VIEW_KEY) ui.keys = 1;
     if (ui.view == VIEW_LFO && !(held & (1u << VS_B_EDIT)) && (press & ((1u << VS_B_OCT_UP) | (1u << VS_B_OCT_DOWN)))) {
         ui.lfo_page ^= 1u; ui.knob_focus = 4;
@@ -509,7 +582,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         ui.view = ui.view == VIEW_MIX ? VIEW_SEQ : VIEW_MIX;
     if (press & (1u << VS_B_HOME)) {                         /* HOME: the Usher's room, again: the grid */
         if (ui.view == VIEW_USHER) ui.view = VIEW_SEQ;
-        else ui.view = VIEW_USHER;
+        else { ui.view = VIEW_USHER; ui.knob_focus = 4; ui.knob_at = 0; }
     }
     if (press & (1u << VS_B_OCT_DOWN)) {
         if (held & (1u << VS_B_EDIT)) {                     /* EDIT + OCT-: clear this track (press twice) */
@@ -552,8 +625,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         if (ui.view == VIEW_FILE) file_action(1, now);            /* SAVE again = save slot */
         else {
             ui.view = VIEW_FILE;
-            ui.file_cur = vs_state()->slot < VS_SLOTS ? vs_state()->slot : ui.file_cur;
-            files_refresh();
+            file_bank(0);
         }
     }
 
@@ -585,6 +657,11 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
             continue;
         }
         ui.track = b;
+        if (ui.view == VIEW_FILE) {           /* FILES: its sounds; again: hear it */
+            if (ui.bank == b + 1) vs_trigger((unsigned)b, 100);
+            else file_bank(b + 1);
+            continue;
+        }
         if (ui.keys) { if (!vs_running()) vs_trigger_note((unsigned)b, 100, 0); continue; }   /* KEYS: pick who plays */
         if (ui.live) {
             int acc = (held & (1u << VS_B_LFO)) != 0;
@@ -641,6 +718,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         if (in->enc[4]) { ui.name_pos += in->enc[4] > 0 ? 1 : -1; if (ui.name_pos < 0) ui.name_pos = 0; if (ui.name_pos >= VS_NAME_LEN) ui.name_pos = VS_NAME_LEN - 1; }
         if (in->enc[5]) name_char(in->enc[5] > 0 ? 1 : -1);
         ui.prev_buttons = in->buttons;
+        vs_locks_prepare(); vs_lfo_tick(now);     /* the pattern plays on */
         return;
     }
     /* The mixer and bass pages: K1 picks the track, K2 sets it.
@@ -669,12 +747,6 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         if (in->enc[4]) ui.cr_mode = (uint8_t)((ui.cr_mode + (in->enc[4] > 0 ? 1 : 6)) % 7);
         for (int k = 2; k < 6; ++k) mapped.enc[k] = 0;
         for (int k = 0; k < 3; ++k) if (in->enc[2 + k]) ui.knob_focus = (uint8_t)k;
-    } else
-    if (ui.view == VIEW_USHER) {                  /* UNDERTOW: K1 DRIVE, K2 REGEN, K3 SINK: the tank */
-        static const uint8_t bl[3] = { VS_M_TDRIVE, VS_M_REGEN, VS_M_SINK };
-        for (int k = 0; k < 3; ++k)
-            if (in->enc[2 + k]) { vs_mparam_set(bl[k], st->mparam[bl[k]] + accel(2 + k, in->enc[2 + k], now)); ui.knob_focus = (uint8_t)k; ui.knob_at = now; }
-        for (int k = 2; k < 6; ++k) mapped.enc[k] = 0;
     } else
     if (ui.view == VIEW_LINK) {                   /* what it takes from CUdGEL */
         static const uint8_t bit[4] = { VS_LINK_CLOCK, VS_LINK_PATTERN, 0, VS_LINK_MOVES };
@@ -724,7 +796,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
             int d = in->enc[2 + k];
             if (!d) continue;
             int p = -1;                                       /* -1: the note */
-            if (ui.view == VIEW_SOUND) p = SOUND_P(k);
+            if (ui.view == VIEW_SOUND || ui.view == VIEW_USHER) p = SOUND_P(k);
             else if (ui.view == VIEW_SEQ && k < 3) p = quick_p(ui.hold_track, k);
             uint8_t *sp = &pat()->steps[ui.hold_track][ui.hold_step];
             *sp |= VS_STEP_ON;
@@ -770,7 +842,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
             continue;
         }
         d = accel(2 + k, d, now);
-        if (ui.view == VIEW_SOUND) {
+        if (ui.view == VIEW_SOUND || ui.view == VIEW_USHER) {
             int p = SOUND_P(k), step = param_step(p);
             int v = st->param[ui.track][p];
             v = step > 1 ? snap(v, step) + (d > 0 ? step : -step) : v + d;
@@ -819,7 +891,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
 /* Drawing                                                             */
 /* ------------------------------------------------------------------ */
 
-/* What the Mourner says now. */
+/* What She Who Weeps says now. */
 static const char *usher_say(uint32_t now, int *speaking)
 {
     struct vs_state *s = vs_state();
