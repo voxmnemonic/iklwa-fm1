@@ -1,9 +1,9 @@
-/* Host test: the stock projects and built-in sounds, bit for bit. A change
+/* Host test: the stock project and built-in sounds, bit for bit. A change
  * that is not meant to be heard must leave these sums alone; one that is prints
  * the new ones to paste here. */
 #include <stdio.h>
 #include "../engine/vs_engine.c"
-static const uint32_t want[VS_STOCKS + VS_TRACKS] = { 0xbacd1e39u, 0xda53734fu, 0xd72a4402u, 0x19807f77u, 0xe4c7f5c1u, 0x2144c112u };
+static const uint32_t want[VS_STOCKS + VS_TRACKS] = { 0x23baa545u, 0x9f878a86u, 0x2b5ef8aeu, 0x8085060au };
 static uint32_t h, now; static int32_t b[256];
 static void run(int blocks)
 {
@@ -22,10 +22,10 @@ int main(void)
 {
     vs_engine_init();
     for (unsigned s = 0; s < VS_STOCKS; ++s) {
-        h = 2166136261u; vs_engine_load_stock(s); vs_engine_apply_all();
+        h = 2166136261u; vs_engine_load_stock(); vs_engine_apply_all();
         for (unsigned q = 0; q < st.song_len; ++q) {
             vs_pattern_select(q); vs_transport(1); run(1400);
-            vs_perf(1u << q); run(300); vs_perf(0); vs_transport(0); run(200);
+            vs_perf(1u << (q & 3u)); run(300); vs_perf(0); vs_transport(0); run(200);
         }
         check(s, vs_stock_name(s));
     }

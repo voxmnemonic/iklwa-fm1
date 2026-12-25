@@ -1,5 +1,5 @@
 #!/bin/sh
-# Host checks: the stock projects, the TANK, the sequencer, the clock, every
+# Host checks: the stock project, the TANK, the sequencer, the clock, every
 # screen, saves and MIDI (all under ASan/UBSan), then a type-check of the
 # assembled device tree. They run side by side, each into build/logs/, and are
 # printed in order. tools/run_tests.sh <name>... runs only those.
@@ -14,7 +14,7 @@ T=build/fm1-synth
 host() { n=$1; shift; gcc $SAN -o "build/$n" "host/$n.c" "$@" -lm; }
 t_tables()      { python3 tools/check_tables.py; }
 t_golden()      { gcc -O2 -Wno-unused-function -o build/golden_test host/golden_test.c -lm; ./build/golden_test; }
-t_render()      { host render_demo engine/vs_engine.c; for p in 0 1 2; do for q in 0 1 2; do ./build/render_demo build/p$p$q.wav $p $q 8; done; done; }
+t_render()      { host render_demo engine/vs_engine.c; for q in 0 1 2 3 4 5 6 7 8 9 10 11; do ./build/render_demo build/p$q.wav $q 6; done; }
 t_tank()        { host tank_test engine/vs_engine.c; ./build/tank_test; }
 t_tank_tone()   { host tank_tone_test; ./build/tank_tone_test; }
 t_voice()       { host voice_test; ./build/voice_test; }

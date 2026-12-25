@@ -61,7 +61,7 @@ int main(void)
     CHECK(storage_save() == 0, "save 1");
     vs_param_set(0, VS_TUNE, 88);
     CHECK(storage_save() == 0, "save 2 (other slot)");
-    vs_engine_load_stock(0);
+    vs_engine_load_stock();
     storage_load();
     CHECK(vs_state()->param[0][VS_TUNE] == 88, "newest slot wins");
     CHECK(vs_state()->pattern[3].steps[2][40] == 3, "pattern data round-trips");
@@ -69,10 +69,10 @@ int main(void)
     uint32_t newer = (save_sequence & 1u);
     uint8_t saved_byte = part[VS_FLASH_BASE + newer * VS_SLOT_BYTES + 100];
     part[VS_FLASH_BASE + newer * VS_SLOT_BYTES + 100] ^= 0x5a;
-    vs_engine_load_stock(0); storage_load();
+    vs_engine_load_stock(); storage_load();
     CHECK(vs_state()->param[0][VS_TUNE] == 77, "corrupt slot rejected, older slot used");
     part[VS_FLASH_BASE + newer * VS_SLOT_BYTES + 100] = saved_byte;
-    vs_engine_load_stock(0); storage_load();
+    vs_engine_load_stock(); storage_load();
     CHECK(vs_state()->param[0][VS_TUNE] == 88, "repaired slot is newest again");
     /* power cut during save 3: the newest complete save (88) must survive */
     vs_param_set(0, VS_TUNE, 99);
@@ -80,12 +80,12 @@ int main(void)
         fail_after = cut; writes = 0;
         CHECK(storage_save() != 0, "interrupted save reports failure");
         fail_after = -1;
-        vs_engine_load_stock(0); storage_load();
+        vs_engine_load_stock(); storage_load();
         CHECK(vs_state()->param[0][VS_TUNE] == 88, "previous save survives an interrupted write");
         vs_param_set(0, VS_TUNE, 99);
     }
     CHECK(storage_save() == 0, "save after recovery");
-    vs_engine_load_stock(0); storage_load();
+    vs_engine_load_stock(); storage_load();
     CHECK(vs_state()->param[0][VS_TUNE] == 99, "new save loads");
     /* project slots: save two projects, load them back, clear one */
     struct vs_state *st = vs_state();
@@ -99,7 +99,7 @@ int main(void)
     CHECK(project_info(0, nm) == 0, "empty slot reports empty");
     CHECK(project_load(3) == 0 && st->param[0][VS_TUNE] == 11 && st->slot == 3, "load slot 4");
     CHECK(project_load(9) == 0 && st->param[0][VS_TUNE] == 33 && st->slot == 9, "load slot 10");
-    vs_engine_load_stock(0); storage_load();
+    vs_engine_load_stock(); storage_load();
     CHECK(st->param[0][VS_TUNE] == 33 && st->slot == 9, "boot restores the last loaded project");
     CHECK(project_erase(3) == 0 && project_info(3, nm) == 0, "clear slot");
     CHECK(project_load(3) != 0, "cleared slot will not load");
@@ -141,7 +141,7 @@ int main(void)
         CHECK(vs_lock_get(0, 3, 2, VS_X2) == 99 && vs_lock_get(0, 5, 1, VS_CUT) == 99 && vs_lock_count(0) == 2, "locks follow their settings");
         CHECK(st->lfo[1][0][0] == VS_CUT + 1, "so do LFOs");
         CHECK(st->bend[0][0] == 12 && st->bend[1][1] == 28, "and the bends start as shipped");
-        vs_engine_load_stock(0); vs_engine_apply_all();
+        vs_engine_load_stock(); vs_engine_apply_all();
     }
     {   /* every pattern's sound is saved; a version 2 project had one, and every pattern gets it */
         vs_engine_new_project(); vs_engine_apply_all();
@@ -155,7 +155,7 @@ int main(void)
         CHECK(h2.size == 7621, "a version 2 save is as long as it was");
         CHECK(project_info(6, nm) == 1 && project_load(6) == 0, "a version 2 project loads");
         for (unsigned q = 0; q < VS_PATTERNS; ++q) CHECK(st->kit[q].param[0][VS_CUT] == 21 && st->kit[q].bend[1][0] == 12 && !memcmp(st->kit[q].fx, st->mparam, VS_NFX), "every pattern has its sound");
-        vs_engine_load_stock(0); vs_engine_apply_all();
+        vs_engine_load_stock(); vs_engine_apply_all();
     }
     {   /* the tracks' own sounds: last slot of the last track too, a cut save, and nothing else touched */
         struct vs_sound a = { .name = "MY OWN BASS " }, b; static uint8_t before[sizeof part];

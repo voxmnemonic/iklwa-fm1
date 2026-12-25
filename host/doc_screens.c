@@ -1,5 +1,5 @@
 /* Screenshots for docs/HOW-TO-PLAY.md: drives the panel through each page of
- * the EBM stock project and writes build/doc_<name>.rgba (240x240).
+ * the stock project (mostly its tenth pattern) and writes build/doc_<name>.rgba (240x240).
  * tools/doc_screens.sh turns them into docs/screens/<name>.png. */
 #include <stdio.h>
 #include <string.h>
@@ -52,7 +52,7 @@ static int f_slot_info(unsigned i, char name[13])
 int main(void)
 {
     vs_engine_init();
-    vs_engine_load_stock(1); vs_engine_apply_all();
+    vs_engine_load_stock(); vs_pattern_select(9); vs_engine_apply_all();
     used[0] = 1; slot[0] = *vs_state(); memcpy(slot[0].name, "MY FIRST JAM", 12);
     struct vs_ui_hooks h = { f_save, f_slot_save, f_slot_load, f_slot_erase, f_slot_info };
     vs_ui_init(&h);
@@ -64,7 +64,7 @@ int main(void)
     tap(VS_B_PLAY); tick_ms(3000); shot("grid_bass");
     key(black_keys[1]); tick_ms(1200); shot("grid_lead");
     key(black_keys[2]); tick_ms(1200); shot("grid_drone");
-    tap(VS_B_HOME); vs_pattern_select(1); in.buttons = 0; tap(VS_B_SEQ); tick_ms(3500);
+    tap(VS_B_HOME); vs_pattern_select(10); memset(vs_state()->punch, 0, sizeof vs_state()->punch); in.buttons = 0; tap(VS_B_SEQ); tick_ms(3500);
     in.keys |= 1u << white_keys[8]; step(); in.enc[0] = -1; step(); key(black_keys[3]); tick_ms(100); shot("step");
     in.keys &= ~(1u << white_keys[8]); step();
     key(black_keys[0]); in.keys |= 1u << white_keys[3]; step(); knob(1, 6); tick_ms(100); shot("lock"); in.keys &= ~(1u << white_keys[3]); step(); tick_ms(1500);

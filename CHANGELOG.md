@@ -2,6 +2,10 @@
 
 ## Unreleased (0.1.0)
 
+- A new stock project, DEAD PARADE: twelve patterns, four haunting, four heavy, four dark ones to dance to, each with its own sounds
+  and effects, and a song that plays them all. It is in slot 16 and replaces FUNERAL TOLL, BODY COUNT and NO LIGHT.
+- All 18 built-in sounds are new, six a track. Projects and sounds you saved keep the sound they had.
+- Fixed: a small click when the next pattern's sound was much quieter or louder than the one before.
 - Every pattern has its own sound: all three tracks, their LFOs and bend settings, the mixer and the effects. Everything changes at
   once on the pattern's first step. Tempo, swing, key and scale stay with the project. Your projects still load and sound the same:
   each pattern starts with the project's sound. An older build can't load projects saved from this one on.
@@ -11,9 +15,6 @@
 - She Who Weeps talks with CUdGEL's Magic Maker while the two are linked, taking turns. It needs a CUdGEL build that does it too.
 - Steadier with an incoming clock, above all over Bluetooth, where the pulses come in clumps: the steps follow the clock's average
   instead of each pulse, and TEMPO reads it more exactly. While a clock comes in, the LINK page shows how uneven it is.
-- Three new stock projects that need no drum machine: FUNERAL TOLL (doom), BODY COUNT (heavy EBM) and NO LIGHT (dark ambient), each
-  with its patterns and a song. They are in project slots 14 to 16 until you save over them. They replace the old demo.
-- 18 new built-in sounds, six a track. GROWL, on BASS, is the one to hold down.
 - Fixed: a long held note could drop out when later steps with locks played.
 - Fixed: turning TEMPO made the LFOs jump. They now carry on from where they are.
 - Fixed: loading a project or starting a new one kept the old one's solo, CORRUPT undo and place in the song.
