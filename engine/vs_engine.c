@@ -1168,13 +1168,47 @@ VS_CTRL void vs_note_name(unsigned t, unsigned note, char out[5])
     if (nm[(c % 12) * 2 + 1] != ' ') out[k++] = '#';
     out[k++] = (char)('0' + c / 12); out[k] = 0;
 }
-/* External MIDI clock (MIDI task): one call per grid pulse, every 6th clock
- * after Start. While pulses keep coming the steps wait for them. */
-static volatile uint8_t clk_grid, clk_base;
-static uint8_t clk_seen, clk_n;   /* clk_n: grid steps since PLAY */
-static uint32_t clk_idle = 1u << 30;
-void vs_clock_step(void) { ++clk_grid; }
-void vs_transport(int run) { clk_base = clk_grid; run_request = run ? 1 : 0; }
+/* External MIDI clock. The MIDI task counts the pulses, 24 a beat. Over
+ * Bluetooth they come in clumps, up to 15 ms late, so no step waits for its
+ * pulse: the audio side fits a line through the last 64 or so (clk_due, when
+ * the next one should come, and clk_len, the time between two) and the steps
+ * play from the line. Times are samples, Q8, and wrap. */
+#define CLK_N 64u
+#define CLK_FAR (25 * 11290)                              /* 25 ms: more than a late pulse, the tempo has changed */
+static volatile uint32_t clk_count, clk_base;             /* pulses; and as many at PLAY */
+static uint32_t clk_seen, clk_now, clk_due, clk_idle = 1u << 30;
+static volatile uint32_t clk_len; static volatile int32_t clk_wob;
+static volatile uint8_t clk_n; static uint8_t clk_p, clk_far;     /* pulses the line rests on; since PLAY; times too far off in a row */
+void vs_clock_pulse(void) { ++clk_count; }
+void vs_transport(int run) { clk_base = clk_count; run_request = run ? 1 : 0; }
+int vs_clock_wobble(void) { return clk_idle < VS_SR / 2 ? clk_wob / 11290 : -1; }
+VS_CTRL unsigned vs_clock_tempo(void)
+{
+    uint32_t len = clk_len, q = clk_n == CLK_N && len ? 451584000u / len : 0;
+    return q >= 40u * 16u && q <= 250u * 16u ? q : 0;
+}
+VS_AUDIO_CODE static void clock_follow(unsigned frames)
+{
+    clk_now += frames << 8;
+    if (clk_idle < (1u << 30)) clk_idle += frames;
+    unsigned one = 1;                                       /* pulses that come at once count as one */
+    for (uint32_t g = clk_count; clk_seen != g; ++clk_seen) {
+        if (clk_idle >= VS_SR / 2) clk_n = clk_far = 0;
+        clk_idle = 0;
+        int32_t e = (int32_t)(clk_now - clk_due), a = e < 0 ? -e : e;
+        if (!clk_n || !clk_p) { clk_due = clk_now; e = a = 0; if (!clk_n) { clk_len = m.step_q8 / 6u; clk_wob = 0; } }
+        clk_wob = a > clk_wob ? a : clk_wob - (clk_wob >> 7);
+        if (a < CLK_FAR || clk_n < 8u) clk_far = 0;
+        else if ((clk_far += (uint8_t)one) < 4u) e = 0;     /* a hold-up on the way, and the clump after it: carry on */
+        else clk_n = 4;                                     /* a new tempo: learn it fast */
+        one = 0;
+        /* the gains of a least-squares line through n points; once the tempo is known, PLAY only moves the line */
+        int32_t n = clk_n < CLK_N ? ++clk_n : CLK_N, d = n * (n + 1), k = 4 * n - 2;
+        if (clk_p < 16u && ++clk_p && n == CLK_N) k = d / clk_p;
+        clk_len += (uint32_t)(e * 6 / d);
+        clk_due += clk_len + (uint32_t)(e / d * k);
+    }
+}
 void vs_song_from(unsigned e) { song_from = (uint8_t)(e < VS_SONG_LEN ? e : 0); }
 VS_CTRL void vs_song_status(unsigned *e, unsigned *b)
 {
@@ -1953,7 +1987,7 @@ VS_AUDIO_CODE void vs_render(int32_t *out, unsigned frames)
     if (rq >= 0) {
         run_request = -1;
         if (rq && !running) {
-            running = 1; tick = 0; countdown = 0; dk_lane = 0;
+            running = 1; tick = 0; countdown = 0; dk_lane = 0; clk_p = 0;
             if (st.song_on && st.song_len) {                /* song: from its start point */
                 song_pos = song_from < st.song_len ? song_from : 0; song_bar = 0;
                 st.current = (uint8_t)(st.song[song_pos].pattern % VS_PATTERNS); pattern_pending = 0xff;
@@ -1965,18 +1999,20 @@ VS_AUDIO_CODE void vs_render(int32_t *out, unsigned frames)
     if (running || ring_ui.tail != ring_ui.head || ring_midi.tail != ring_midi.head) tail_cap = 0;
     drain_ring(&ring_ui);
     drain_ring(&ring_midi);
-    /* MIDI clock: a grid pulse fires the step due (its swing still applies) */
-    uint8_t g = clk_grid;
-    clk_n = (uint8_t)(g - clk_base);
-    if (g != clk_seen) {
-        clk_seen = g; clk_idle = 0;
-        if (running && (int8_t)(clk_n - (uint8_t)tick) > 0)
-            countdown = 1 + ((tick & 1u) ? (int)(((m.step_q8 >> 8) * (uint32_t)m.swing_q16) >> 16) : 0);
-    } else if (clk_idle < (1u << 30)) clk_idle += frames;
+    clock_follow(frames);
+    if (running && clk_idle < VS_SR / 2) {                  /* pulses within half a second: the step due is on their line */
+        int32_t k = (int32_t)(tick * 6u - (clk_seen - clk_base));   /* pulses from the next one to the step */
+        if (!tick && !k) countdown = (int)frames + 1;       /* PLAY waits for the first */
+        else {
+            if (k > 48 || k < -48) { clk_base += (uint32_t)-k; k = 0; }   /* a clock with no Start: from here */
+            countdown = 1 + ((int32_t)(clk_due - clk_now + clk_len * (uint32_t)k) >> 8)
+                      + ((tick & 1u) ? (int)(((m.step_q8 >> 8) * (uint32_t)m.swing_q16) >> 16) : 0);
+            if (countdown < 1) countdown = 1;
+        }
+    }
     if (link_seq != link_seen_seq) { link_seen_seq = link_seq; link_idle = 0; } else if (link_idle < (1u << 30)) link_idle += frames;
     if (kick_idle < (1u << 30)) kick_idle += frames;
     if (link_idle > 2u * VS_SR) link_mask = 0;              /* the cable is gone: so are its held moves */
-    int ext = clk_idle < 22050u;   /* pulses within half a second: follow them */
     const unsigned perf = perf_mask | link_mask | (running ? lane_now & 7u : 0u);
     for (unsigned t = 0; t < VS_TRACKS; ++t) act_peak[t] = 0;
 
@@ -1986,8 +2022,7 @@ VS_AUDIO_CODE void vs_render(int32_t *out, unsigned frames)
         else {
             len = 1;                                        /* an event is due on this sample */
             if (running) {
-                if (--countdown <= 0 && ext && (int8_t)(clk_n - (uint8_t)tick) <= 0) countdown = 16;   /* wait for the clock */
-                else if (countdown <= 0) {
+                if (--countdown <= 0) {
                     int odd = (int)(tick & 1u);
                     int64_t sw = 65536 + (odd ? -m.swing_q16 : m.swing_q16);
                     current_step_len = (int)(((int64_t)m.step_q8 * sw) >> 24);

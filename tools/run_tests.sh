@@ -22,7 +22,7 @@ t_bend()        { host bend_test $UI; ./build/bend_test; }
 t_sound()       { host sound_test $UI; ./build/sound_test; }
 t_home()        { host home_test engine/vs_engine.c $UI; ./build/home_test; }
 t_seq()         { host seq_test engine/vs_engine.c; ./build/seq_test; }
-t_clock()       { host clock_test engine/vs_engine.c; ./build/clock_test; }
+t_clock()       { host clock_test; ./build/clock_test; }
 t_doc_screens() { host doc_screens engine/vs_engine.c $UI; ./build/doc_screens; }
 t_flash()       { gcc $SAN -DFM1_HOST_TEST $INC -o build/flash_test host/flash_test.c engine/vs_engine.c $UI -lm; ./build/flash_test; }
 # Device sources against the SDK headers (syntax and types only; the real compiler is JieLi's)

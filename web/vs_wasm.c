@@ -110,8 +110,7 @@ EXPORT int vsw_step(int track, int step)
 }
 
 /* MIDI in, by the same code as the firmware: CUdGEL's link in the two-box page */
-static uint32_t samples;
-static uint32_t fm1_millis(void) { return (uint32_t)((uint64_t)samples * 1000u / VS_SR); }
+static int fm1_midi_send(const uint8_t *m, size_t n) { (void)m; (void)n; return -1; }   /* no way out here */
 #include "../firmware/vs_midi.h"
 EXPORT void vsw_midi(int a, int b, int c, int n) { const uint8_t m[3] = { (uint8_t)a, (uint8_t)b, (uint8_t)c }; vs_device_midi(m, (size_t)n); }
-EXPORT int32_t *vsw_render_timed(void) { samples += 128; return vsw_render(); }
+EXPORT int32_t *vsw_render_timed(void) { return vsw_render(); }
