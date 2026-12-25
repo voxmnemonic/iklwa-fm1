@@ -8,6 +8,7 @@
  *   channel 10, notes 36-43        CUdGEL's tracks 1-8: they duck, they never play
  *   channel 10, CC 102-105         its SWARM RELAPSE RUPTURE POSSESSED, held: here
  *                                  BLOOM ENTOMB DROWN DESCENT
+ *   channel 10, CC 106             whose line it is when the two characters talk
  *   channels 1-3, notes and bend   play BASS, LEAD, DRONE from a keyboard
  * LINK switches the first three off one by one.
  * The SDK wants no audio edits in this callback, so TEMPO, which works out
@@ -55,6 +56,7 @@ void vs_device_midi(const uint8_t *m, size_t n)
             link_moves = (uint8_t)(m[2] >= 64 ? link_moves | bit : link_moves & ~bit);
             vs_link_alive(); vs_link_perf(link_moves);
         }
+        if (type == 0xb0 && m[1] == 106) { vs_link_alive(); vs_link_cue(m[2]); }
     } else if (ch < VS_TRACKS && type == 0xe0) vs_midi_bend(ch, (m[2] << 7 | m[1]) - 8192);
     else if (ch < VS_TRACKS && (type == 0x90 || type == 0x80)) vs_midi_note(ch, m[1], type == 0x90 ? m[2] : 0);
 }

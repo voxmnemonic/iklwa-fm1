@@ -266,12 +266,19 @@ connect the two with a USB-C data cable, then on CUdGEL hold EDIT and press GLO.
 
 On the LINK page **K1-K4** choose what to follow: its clock and transport, its patterns, which drum ducks, its held moves.
 
+<img src="screens/talk.png" width="240" alt="HOME while linked: She Who Weeps says I CAN HEAR YOU THROUGH THE WATER">
+
+**They talk.** With a CUdGEL build that does it too, She Who Weeps and the Magic Maker hold a conversation, a line at a time in
+turn. Open HOME on both to watch: whoever is listening opens their eyes and looks aside, and shows three dots. Their lines are
+also at the bottom of the grid and the other pages. If he falls silent, she says so and goes back to her own lines.
+
 ## MIDI
 
 | Message | What it does |
 |---|---|
 | Clock, Start, Continue, Stop | The steps follow it. A second Stop empties the TANK |
 | Program Change 0-15 | Pattern 1-16, at the end of the bar while playing |
+| Channel 10, CC 106 | Whose line it is when the characters talk: the line times 2, plus 1 if it is hers |
 | Channels 1-3, notes | Play BASS, LEAD, DRONE |
 | Channels 1-3, pitch bend | Bends that track, as far as its RANGE |
 | Channel 10, notes 36-43 | Eight drums that duck the sound; they make no sound here. 36 is the kick |
