@@ -287,7 +287,7 @@ static void song_action(int key, uint32_t now)
 /* ---------------- FILES page ---------------- */
 static const char name_chars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-#";
 
-/* The stock project sits in the last slot until one is saved over it */
+/* The stock projects sit in the last slots, each until one is saved over it */
 #define STOCK_AT (VS_SLOTS - VS_STOCKS)
 /* One of the open list's sounds: 1 saved, 2 built in, 0 empty */
 static int sound_read(unsigned i, struct vs_sound *s)
@@ -404,7 +404,7 @@ static void file_action(int act, uint32_t now)
         if (!ui.slot_used[slot]) { vs_ui_notice("EMPTY SLOT", now, 1000); return; }
         int r = -1;
         if (ui.slot_used[slot] == 2) {
-            vs_engine_load_stock(); s->slot = (uint8_t)slot; vs_engine_apply_all();
+            vs_engine_load_stock((unsigned)slot - STOCK_AT); s->slot = (uint8_t)slot; vs_engine_apply_all();
             if (ui.hooks.save) r = ui.hooks.save();
         } else if (ui.hooks.slot_load) r = ui.hooks.slot_load((unsigned)slot);
         if (r == 0) { scopy(b, "LOADED ", sizeof b); scat(b, ui.slot_name[slot], sizeof b); ui.loaded_at = now; fresh_project(); }

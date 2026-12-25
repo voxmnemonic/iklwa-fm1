@@ -8,7 +8,7 @@ TANK: a feedback reverb with the overdrive inside it, that you play with your ha
 [![Build firmware](https://github.com/voxmnemonic/iklwa-fm1/actions/workflows/build.yml/badge.svg)](https://github.com/voxmnemonic/iklwa-fm1/actions/workflows/build.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSING.md)
 
-<img src="docs/screens/home.png" width="240" alt="HOME: She Who Weeps and the three tracks' filters"> <img src="docs/screens/grid_bass.png" width="240" alt="The grid, with DEAD PARADE's rolling bass"> <img src="docs/screens/table.png" width="240" alt="LEAD's wavetables">
+<img src="docs/screens/home.png" width="240" alt="HOME: She Who Weeps and the three tracks' filters"> <img src="docs/screens/grid_bass.png" width="240" alt="The grid, with BODY COUNT's bass line"> <img src="docs/screens/table.png" width="240" alt="LEAD's wavetables">
 
 ## Get it
 
@@ -33,7 +33,8 @@ TANK: a feedback reverb with the overdrive inside it, that you play with your ha
 - **A sequencer:** 16 patterns of up to 64 steps, each with its own sound and effects that change with it. Each track has its own
   length, and there are ratchets, accents, pitch bends, a sound lock on any step, song mode and two LFOs a track.
 - **18 built-in sounds,** six a track, and room to save your own.
-- **A stock project** that needs nothing else plugged in: DEAD PARADE, twelve patterns that go from haunting to heavy to dark and danceable.
+- **Four stock projects** that need nothing else plugged in: FUNERAL TOLL (doom), BODY COUNT (heavy EBM), NO LIGHT (dark ambient) and
+  THE DROWNED, which changes its whole sound with every pattern.
 
 ## Put it on an FM-1
 

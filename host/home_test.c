@@ -38,7 +38,7 @@ int main(void)
     { const int v = s->param[VS_DRONE_T][VS_CUT]; knob(0, -1); CHECK(s->param[VS_DRONE_T][VS_CUT] == v - 1, "after OCT, K1 is no longer the cutoff"); }
     in.buttons = 1u << VS_B_OCT_UP; ms(1500); CHECK(vs_bend_now(VS_DRONE_T) > 0, "a held OCT no longer bends on HOME"); in.buttons = 0; ms(900);
     /* the moving line: the cutoff itself, as the envelope takes it */
-    s->param[VS_BASS_T][VS_CUT] = 20; vs_param_set(VS_BASS_T, VS_ENVAMT, 120); vs_param_set(VS_BASS_T, VS_FATK, 0); vs_param_set(VS_BASS_T, VS_FSUS, 0); vs_param_set(VS_BASS_T, VS_FDEC, 40); vs_param_set(VS_BASS_T, VS_SUS, 127);
+    s->param[VS_BASS_T][VS_CUT] = 20; vs_param_set(VS_BASS_T, VS_ENVAMT, 120); vs_param_set(VS_BASS_T, VS_FSUS, 0); vs_param_set(VS_BASS_T, VS_FDEC, 40); vs_param_set(VS_BASS_T, VS_SUS, 127);
     vs_hold(1); vs_trigger_note(VS_BASS_T, 100, 0);
     unsigned hi = 0; for (int i = 0; i < 100; ++i) { vs_render(buf, 128); if (vs_cut_now(0) > hi) hi = vs_cut_now(0); }
     CHECK(hi > 60 && hi < 128, "the envelope takes the line to %u", hi);

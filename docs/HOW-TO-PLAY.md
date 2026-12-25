@@ -4,9 +4,10 @@ IKLwA turns the M-VAVE FM-1 into a three-track synth: **BASS**, **LEAD** and **D
 the **TANK**, a feedback reverb you play. The screen is red on black.
 
 When it starts, the boot screen sinks and a few words to She Who Weeps scroll up. They clear by themselves, or press any key to
-skip to the grid. Then press **PLAY**. The first time, that is DEAD PARADE, the [stock project](#the-stock-project).
+skip to the grid. Then press **PLAY**. The first time, that is FUNERAL TOLL, one of four
+[stock projects](#the-stock-projects).
 
-**On this page:** [the controls](#the-controls) · [the stock project](#the-stock-project) · [the grid](#the-grid-seq) ·
+**On this page:** [the controls](#the-controls) · [the stock projects](#the-stock-projects) · [the grid](#the-grid-seq) ·
 [a sound for every pattern](#a-sound-for-every-pattern) ·
 [the tracks](#the-tracks-env) · [pitch bends](#pitch-bends) · [effects](#effects-fx) · [global and song](#global-link-and-song-glo) ·
 [LFOs](#lfos-tap-lfo) · [mixer](#mixer-tap-arp) · [playing live](#playing-live) · [corrupt](#corrupt-tap-scl) ·
@@ -26,32 +27,21 @@ skip to the grid. Then press **PLAY**. The first time, that is DEAD PARADE, the 
 | **K1-K4** | The four knobs. The screen labels what each one changes, and when you turn one the bottom line says what it does. Turn one quickly and it moves further |
 | **SEQ, ENV, FX, GLO, LFO, ARP, SCL, EDIT, SAVE, HOME** | Open the pages below. A quick tap opens a page; holding the button while you press a key does something else |
 
-## The stock project
+## The stock projects
 
-**DEAD PARADE** is in slot 16: twelve patterns at 124 BPM in D phrygian, each with its own three sounds and its own effects. Between
-them they play all 18 [built-in sounds](#sounds). Nothing else needs to be plugged in.
+| Slot | Project | What it is | Patterns |
+|---|---|---|---|
+| 13 | **THE DROWNED** | All of it at 116 BPM, and every pattern has its own sounds and effects | 1 and 2 haunting, 3 and 4 heavy, 5 and 6 dark and danceable |
+| 14 | **FUNERAL TOLL** | Doom, 62 BPM. A slow riff in fifths that keeps falling on the tritone | 1 the riff, 2 the march, 3 the end |
+| 15 | **BODY COUNT** | Heavy EBM, 122 BPM. Sixteenths in octaves, with a struck plate for a backbeat | 1 the drill, 2 the push, 3 the break |
+| 16 | **NO LIGHT** | Dark ambient, 50 BPM. LEAD's pattern is shorter than the others, so it keeps landing somewhere new | 1 below, 2 deeper |
 
-| Pattern | | What it is |
-|---|---|---|
-| 1 | Haunting | A lullaby on a music box in an empty house |
-| 2 | Haunting | A voice under the floor, sliding between notes |
-| 3 | Haunting | Mostly wind. The bell's pattern is shorter than the others, so it keeps landing somewhere new, and the tail climbs |
-| 4 | Haunting | A procession: a slow heartbeat and a church organ |
-| 5 | Heavy | The riff, at half speed, bass and wall together |
-| 6 | Heavy | The foundry: a gallop, with chains on the backbeat |
-| 7 | Heavy | One long note at a time, bending and dropping an octave |
-| 8 | Heavy | The storm: sixteenths under a tremolo lead |
-| 9 | Dance | Four to the floor, stabs and metal hats |
-| 10 | Dance | A rolling bass that never stops |
-| 11 | Dance | Acid, in a pattern of 24 steps over the kick's 16 |
-| 12 | Dance | The lullaby comes back, over the kick |
+**To load one:** tap SAVE, turn K1 to its slot, and tap white key 1. Nothing else needs to be plugged in.
 
-**To load it:** tap SAVE, turn K1 to slot 16, and tap white key 1.
+**To hear the rest of it:** hold HOME and tap a white key from 1 up for its patterns. Or turn on its song: tap GLO three times, then
+white key 3.
 
-**To play it:** hold HOME and tap white keys 1 to 12. While it plays, the change comes at the end of the bar. Or turn on its song,
-which goes through all twelve, eight bars each: tap GLO three times, then white key 3. Patterns 13 to 16 are empty, for yours.
-
-It stays in the last slot until you save over it. Clear the slot and it is back.
+They stay in the last four slots until you save over them. Clear the slot and the stock project is back.
 
 ## The grid (SEQ)
 
@@ -232,7 +222,7 @@ accents, ALL mixes them. Tap the same key again to undo it, or another key to ad
 
 <img src="screens/files.png" width="240" alt="The FILES page">
 
-16 project slots, the last with the [stock project](#the-stock-project) in it until you save there. **K1** picks a slot, **K3** moves along the project's name and **K4** changes the letter. White key **1**
+16 project slots, the last four with the [stock projects](#the-stock-projects) in them until you save there. **K1** picks a slot, **K3** moves along the project's name and **K4** changes the letter. White key **1**
 loads, **2** saves (so does SAVE again), **3** clears the slot, **4** starts an empty project with the same sounds. When
 something needs confirming, the screen asks you to press again.
 
@@ -253,12 +243,12 @@ square marks the one you loaded or saved last.
 
 | Place | BASS | LEAD | DRONE |
 |---|---|---|---|
-| 1 | **OBSIDIAN** hard and dark, a place to start | **WIDOW** a voice sliding between its vowels | **MAUSOLEUM** a minor stack, breathing slowly |
-| 2 | **LEVIATHAN** hold a note: it surfaces slowly and churns | **MUSIC BOX** small, cold, a little out of tune | **GHOST CHOIR** many voices, none of them close |
-| 3 | **IRON LUNG** folded metal that gasps in eighths | **REQUIEM** a drowned pipe organ | **COLD AIR** more wind than note |
-| 4 | **HEARTBEAT** a thump like a kick drum | **BONESAW** sync torn through a fuzz | **WALL OF ASH** fifths through a burning amp |
-| 5 | **NIGHT DRIVE** a rubbery pluck for sixteenths | **CHAIN** struck metal: snare, hats, clank | **RAVE KNIFE** a short minor stab |
-| 6 | **ABYSS** a slow, round swell from below | **ACID VEIN** a line that bites on the accents | **ENGINE ROOM** machinery that pumps in eighths |
+| 1 | **LADDER** round and plain, a place to start | **WEEPER** slow and crying | **CATACOMB** the dark stack, with a lot of tail |
+| 2 | **GROWL** hold a note: the filter churns through the dirt | **ANVIL** a struck metal plate | **AMP WALL** fifths through a loud amp |
+| 3 | **TOMB FUZZ** slow, wide doom fuzz | **FROST BELL** cold and glassy | **HOLLOW** thin and empty |
+| 4 | **BODY HAMMER** short, hard EBM | **CHOIR** voices, far off | **BLACK WIND** mostly air |
+| 5 | **REESE** detuned, slowly moving | **THROAT** a low voice, vowels and gravel | **SIREN** metal that pumps |
+| 6 | **DEEP SUB** almost only the low end | **RAZOR** bright and sharp | **SOFT PAD** the gentle one |
 
 A sound is everything on the track's ENV pages, its two LFOs, and its bend RANGE and SLIDE. Notes, locks, the effects and the
 mix stay as they are. The sound you load goes to the pattern you are on and is part of the project, so save the project too if you
@@ -285,7 +275,7 @@ scream stays.
 
 <img src="screens/link.png" width="240" alt="The LINK page">
 
-The synth plays on its own, and the stock project is complete without drums. It can also follow a drum machine: its clock, its
+The synth plays on its own, and the stock projects are complete without drums. It can also follow a drum machine: its clock, its
 pattern changes, and its kick for the duck. It has the same buttons and pages as
 [CUdGEL](https://github.com/voxmnemonic/CUdGEL), a separate drum firmware for another FM-1.
 

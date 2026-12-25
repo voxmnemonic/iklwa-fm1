@@ -834,87 +834,87 @@ VS_CTRL static void recompute_master(struct vs_master *o, const uint8_t *p)
 /* Defaults                                                            */
 /* ------------------------------------------------------------------ */
 static const uint8_t default_kit[VS_TRACKS][VS_NPARAM] = {
-    { /* BASS: two saws and a square an octave down, hard and dark: a place to start */
-      53, 36, 0, 10,   53, 64, 74, 104,   74, 33, 60, 104,   44, 44, 92, 24,   0, 70, 44, 44,
-      0, 90, 108, 42,   48, 32, 30, 64,   0, 18, 90, 84,   92, 64, 116, 4 },
-    { /* LEAD: haunting: a voice that slides between its vowels */
-      83, 72, 30, 60,   38, 84, 58, 70,   70, 64, 72, 90,   86, 30, 72, 13,   30, 90, 100, 80,
-      36, 90, 116, 90,   14, 10, 20, 64,   70, 96, 50, 40,   112, 64, 127, 44 },
-    { /* DRONE: a minor stack behind stone, breathing slowly */
-      56, 36, 90, 80,   16, 44, 60, 20,   36, 70, 24, 80,   62, 24, 78, 40,   90, 90, 96, 96,
-      84, 90, 118, 92,   24, 10, 20, 64,   70, 92, 96, 40,   80, 64, 127, 30 },
+    { /* BASS: two saws a hair apart over a square an octave down, through the ladder */
+      53, 36, 0, 14,   53, 64, 72, 100,   74, 33, 58, 100,   40, 50, 96, 30,   0, 72, 40, 48,   0, 90, 104, 44,
+      40, 10, 30, 64,   0, 20, 92, 80,   104, 64, 112, 4 },
+    { /* LEAD: two saws through a fuzz, singing and sliding like a doom guitar */
+      5, 54, 84, 54,   38, 84, 84, 88,   74, 64, 76, 104,   72, 40, 78, 13,   16, 90, 84, 70,   6, 90, 116, 72,
+      54, 96, 12, 64,   60, 84, 60, 70,   92, 64, 122, 40 },
+    { /* DRONE: a minor stack of FM, breathing */
+      56, 36, 90, 90,   40, 52, 50, 30,   36, 76, 34, 80,   58, 30, 84, 44,   90, 90, 90, 96,   82, 90, 118, 88,
+      30, 0, 20, 64,   60, 92, 104, 40,   72, 64, 127, 30 },
 };
 /* The other built-in sounds: a name, the parameters in vs_param order, and one
  * LFO (DEST as a sound entry + 1, RATE, DEPTH, SHAPE; DEST 0 is off). A track's
  * first built-in is default_kit's. */
 struct builtin { char name[VS_NAME_LEN]; uint8_t param[VS_NPARAM], lfo[4]; };
-static const char builtin_first[VS_TRACKS][VS_NAME_LEN] = { "OBSIDIAN    ", "WIDOW       ", "MAUSOLEUM   " };
+static const char builtin_first[VS_TRACKS][VS_NAME_LEN] = { "LADDER      ", "WEEPER      ", "CATACOMB    " };
 static const struct builtin builtins[VS_TRACKS][VS_BUILTIN - 1] = {
     { /* BASS */
-      { "LEVIATHAN   ",   /* doom: it surfaces slowly and churns while it is held */
-        { 74, 36, 4, 44,   53, 64, 80, 112,   96, 33, 56, 112,   48, 70, 78, 20,   30, 104, 96, 60,
-          4, 110, 122, 66,   78, 96, 50, 64,   0, 26, 84, 60,   86, 64, 127, 4 },
-        { VS_CUT + 1, 4, 86, 1 } },
-      { "IRON LUNG   ",   /* industrial: folded metal that gasps in eighths */
-        { 117, 36, 8, 0,   74, 64, 70, 90,   53, 33, 60, 100,   48, 60, 94, 10,   0, 62, 20, 36,
-          0, 86, 96, 34,   70, 53, 36, 64,   0, 16, 60, 90,   112, 64, 104, 8 },
-        { VS_CUT + 1, 1, 80, 2 } },
-      { "HEARTBEAT   ",   /* dance: nearly all filter, singing down into a thump like a kick drum */
-        { 10, 36, 0, 0,   10, 33, 64, 84,   10, 64, 64, 0,   16, 112, 102, 0,   0, 46, 0, 30,
-          0, 84, 0, 46,   84, 10, 30, 64,   0, 6, 0, 60,   120, 64, 110, 0 },
+      { "GROWL       ",   /* held: the resonance churns up and down through the dirt */
+        { 53, 36, 0, 24,   53, 64, 78, 110,   74, 33, 58, 110,   46, 100, 72, 20,   0, 90, 100, 50,
+          2, 100, 127, 44,   80, 10, 80, 64,   0, 14, 80, 60,   88, 64, 127, 4 },
+        { VS_CUT + 1, 1, 90, 1 } },
+      { "TOMB FUZZ   ",   /* doom: slow, wide, always on the edge of breaking up */
+        { 74, 36, 6, 30,   53, 64, 76, 110,   53, 33, 58, 110,   58, 24, 84, 20,   0, 100, 70, 60,
+          2, 110, 118, 62,   84, 96, 40, 64,   0, 24, 90, 60,   84, 64, 125, 4 },
         { 0, 3, 64, 0 } },
-      { "NIGHT DRIVE ",   /* dance: a tight, rubbery pluck for sixteenths */
-        { 53, 36, 0, 0,   96, 64, 72, 90,   53, 33, 60, 100,   30, 76, 100, 40,   0, 58, 4, 36,
-          0, 80, 50, 32,   46, 10, 40, 64,   0, 10, 70, 96,   104, 64, 80, 8 },
+      { "BODY HAMMER ",   /* EBM: short, hard and punched open */
+        { 74, 36, 0, 0,   53, 64, 72, 90,   74, 33, 60, 100,   30, 56, 108, 0,   0, 66, 0, 40,
+          0, 88, 60, 34,   62, 32, 20, 64,   0, 8, 30, 90,   104, 64, 84, 4 },
         { 0, 3, 64, 0 } },
-      { "ABYSS       ",   /* haunting: a slow, round swell from underneath */
-        { 10, 36, 2, 60,   32, 64, 70, 60,   10, 33, 64, 80,   44, 16, 74, 20,   60, 96, 80, 80,
-          50, 100, 120, 90,   36, 10, 20, 64,   30, 46, 60, 40,   108, 64, 127, 0 },
+      { "REESE       ",
+        { 53, 36, 0, 20,   53, 64, 88, 116,   53, 64, 42, 116,   50, 34, 72, 30,   10, 90, 90, 50,
+          4, 100, 120, 48,   36, 10, 40, 64,   40, 14, 90, 50,   98, 64, 125, 4 },
+        { VS_CUT + 1, 5, 84, 0 } },
+      { "DEEP SUB    ",
+        { 10, 36, 0, 20,   10, 64, 64, 0,   10, 33, 64, 90,   50, 10, 70, 20,   0, 80, 80, 60,
+          14, 100, 124, 72,   28, 10, 30, 64,   0, 10, 80, 50,   108, 64, 127, 0 },
         { 0, 3, 64, 0 } },
     },
     { /* LEAD */
-      { "MUSIC BOX   ",   /* haunting: small, cold, and a little out of tune */
-        { 109, 90, 8, 0,   12, 64, 90, 64,   70, 64, 73, 60,   104, 14, 70, 13,   0, 76, 50, 70,
-          0, 110, 30, 100,   16, 10, 0, 64,   40, 100, 40, 60,   120, 64, 124, 46 },
-        { VS_X3 + 1, 3, 76, 0 } },
-      { "REQUIEM     ",   /* haunting: a pipe organ in a drowned church */
-        { 96, 54, 50, 20,   38, 90, 64, 64,   74, 95, 67, 70,   88, 14, 66, 13,   20, 80, 120, 70,
-          24, 90, 124, 76,   20, 10, 20, 64,   60, 84, 60, 40,   100, 64, 127, 30 },
+      { "ANVIL       ",   /* EBM: a struck plate where the snare would be */
+        { 122, 45, 60, 0,   90, 84, 110, 40,   70, 71, 82, 100,   100, 30, 84, 13,   0, 62, 20, 50,
+          0, 84, 30, 56,   84, 117, 60, 64,   0, 62, 20, 50,   100, 64, 110, 30 },
         { 0, 3, 64, 0 } },
-      { "BONESAW     ",   /* heavy: sync torn through a fuzz */
-        { 45, 54, 40, 40,   90, 74, 96, 80,   60, 64, 78, 104,   84, 44, 84, 13,   4, 90, 90, 60,
-          2, 90, 120, 60,   72, 96, 40, 64,   40, 60, 60, 60,   92, 64, 124, 40 },
+      { "FROST BELL  ",
+        { 109, 72, 20, 0,   115, 78, 74, 70,   64, 95, 66, 50,   100, 10, 64, 13,   0, 60, 60, 60,
+          0, 118, 70, 108,   0, 10, 0, 64,   50, 112, 50, 60,   124, 64, 127, 40 },
         { 0, 3, 64, 0 } },
-      { "CHAIN       ",   /* struck metal: the snare, the hats, the clank */
-        { 122, 60, 64, 0,   115, 100, 100, 40,   80, 82, 90, 100,   92, 30, 74, 38,   0, 66, 30, 56,
-          0, 92, 10, 66,   96, 117, 40, 64,   0, 44, 20, 90,   122, 64, 120, 60 },
+      { "CHOIR       ",
+        { 83, 72, 30, 50,   38, 84, 64, 64,   70, 64, 76, 110,   90, 20, 64, 13,   0, 60, 127, 60,
+          30, 90, 118, 84,   8, 10, 20, 64,   100, 100, 60, 40,   122, 64, 127, 40 },
+        { VS_SUB + 1, 6, 84, 0 } },
+      { "THROAT      ",   /* a low voice, vowels and gravel */
+        { 83, 36, 44, 40,   38, 64, 90, 84,   60, 64, 76, 110,   84, 40, 74, 0,   0, 80, 100, 50,
+          2, 100, 124, 50,   66, 10, 40, 64,   10, 30, 80, 60,   84, 64, 127, 14 },
+        { VS_SUB + 1, 3, 96, 1 } },
+      { "RAZOR       ",
+        { 32, 72, 40, 40,   13, 90, 90, 60,   64, 81, 66, 90,   80, 56, 90, 13,   0, 70, 60, 50,
+          0, 84, 104, 54,   70, 96, 50, 64,   20, 50, 60, 70,   84, 64, 116, 40 },
         { 0, 3, 64, 0 } },
-      { "ACID VEIN   ",   /* dance: a resonant line that bites on the accents */
-        { 18, 54, 60, 30,   64, 80, 90, 60,   40, 64, 70, 40,   52, 96, 100, 13,   0, 64, 10, 40,
-          0, 90, 60, 40,   60, 10, 40, 64,   10, 46, 50, 100,   104, 64, 84, 30 },
-        { VS_CUT + 1, 6, 84, 1 } },
     },
     { /* DRONE */
-      { "GHOST CHOIR ",   /* haunting: many voices, none of them close */
-        { 88, 54, 110, 90,   40, 46, 80, 40,   50, 96, 70, 100,   72, 30, 74, 30,   100, 90, 100, 100,
-          96, 90, 118, 98,   10, 10, 20, 64,   100, 108, 80, 30,   86, 64, 127, 40 },
-        { VS_INDEX + 1, 6, 84, 0 } },
-      { "COLD AIR    ",   /* haunting: more wind than note */
-        { 24, 54, 120, 90,   72, 40, 100, 50,   44, 110, 122, 110,   70, 50, 72, 40,   100, 90, 100, 100,
-          96, 90, 120, 100,   8, 10, 20, 64,   40, 112, 80, 20,   90, 64, 127, 30 },
-        { VS_CUT + 1, 6, 92, 0 } },
-      { "WALL OF ASH ",   /* heavy: fifths through an amp that is on fire */
-        { 24, 36, 70, 10,   16, 56, 30, 80,   20, 20, 8, 30,   78, 20, 74, 10,   0, 100, 90, 50,
-          0, 110, 122, 52,   100, 96, 46, 64,   20, 34, 80, 50,   78, 64, 122, 22 },
+      { "AMP WALL    ",   /* doom's guitars: fifths driven together until they grind */
+        { 24, 36, 60, 20,   16, 50, 26, 70,   20, 20, 10, 30,   74, 24, 76, 10,   0, 100, 90, 60,
+          0, 112, 120, 58,   96, 96, 40, 64,   20, 40, 90, 50,   78, 64, 124, 20 },
         { 0, 3, 64, 0 } },
-      { "RAVE KNIFE  ",   /* dance: a short minor stab in a black room */
-        { 56, 54, 100, 0,   16, 66, 30, 40,   60, 20, 0, 40,   50, 40, 104, 20,   0, 64, 10, 50,
-          0, 74, 20, 56,   50, 10, 40, 64,   80, 70, 60, 60,   96, 64, 80, 50 },
+      { "HOLLOW      ",
+        { 24, 36, 70, 90,   24, 30, 40, 10,   30, 60, 20, 60,   66, 20, 74, 30,   100, 90, 100, 96,
+          90, 90, 120, 92,   10, 10, 20, 64,   70, 90, 90, 30,   86, 64, 127, 24 },
         { 0, 3, 64, 0 } },
-      { "ENGINE ROOM ",   /* dance: machinery that pumps in eighths */
-        { 40, 36, 80, 20,   48, 64, 30, 70,   60, 50, 10, 60,   54, 56, 84, 30,   4, 90, 90, 60,
-          4, 90, 120, 50,   60, 32, 30, 64,   30, 50, 120, 40,   78, 64, 120, 30 },
-        { VS_CUT + 1, 1, 88, 2 } },
+      { "BLACK WIND  ",
+        { 8, 36, 100, 90,   100, 50, 90, 60,   44, 100, 116, 100,   66, 40, 80, 60,   90, 90, 90, 100,
+          90, 90, 118, 96,   10, 10, 20, 64,   40, 110, 100, 20,   92, 64, 127, 24 },
+        { VS_CUT + 1, 7, 96, 0 } },
+      { "SIREN       ",   /* EBM: metal that pumps */
+        { 88, 36, 80, 20,   48, 70, 30, 80,   40, 60, 10, 60,   58, 50, 84, 20,   20, 90, 90, 60,
+          10, 90, 120, 56,   64, 32, 30, 64,   40, 60, 120, 40,   72, 64, 120, 30 },
+        { VS_CUT + 1, 4, 80, 1 } },
+      { "SOFT PAD    ",
+        { 104, 54, 60, 50,   16, 18, 30, 0,   50, 50, 10, 70,   74, 10, 70, 40,   80, 90, 110, 90,
+          76, 90, 118, 90,   0, 10, 20, 64,   110, 100, 90, 30,   90, 64, 127, 30 },
+        { 0, 3, 64, 0 } },
     },
 };
 static const uint8_t default_master[VS_NMPARAM] = {
@@ -926,68 +926,72 @@ static const uint8_t default_master[VS_NMPARAM] = {
     90, 0, 4, 1          /* tempo 90, swing, key E, phrygian */
 };
 
-/* ---- the stock project ----
- * It stands on its own: twelve patterns, each with three built-in sounds, how
- * loud they are, its effects and its notes, and the song that plays them all.
- * The notes are pairs: what, then for how many steps (the character less '0').
- * What: '.' nothing, '-' the last note goes on, '0'-'?' step 0-15 of the scale,
- * '@'-'O' the same accented, 'P'-'_' rolled, '`'-'o' both. A '!'-'(' in front
- * is that step's bend (1-3 up, 4-6 down) or, on DRONE, its stack. '|' ends a
- * track: BASS, LEAD, DRONE. */
-static const char stock_name[] = "DEAD PARADE ";
-static const uint8_t stock_global[VS_NMPARAM - VS_NFX] = { 124, 0, 2, 1 };   /* 124 BPM (the slow ones go at half of it), D phrygian */
-static const uint8_t stock_fx[][VS_NFX] = {
-    { 24, 90, 120, 80,   122, 98, 116, 44,   20, 16, 60, 56,   30, 60, 72, 40,   104, 0, 118, 112 },   /* a crypt */
-    { 20, 96, 124, 90,   120, 106, 112, 70,   24, 16, 80, 88,   30, 60, 72, 40,   104, 0, 120, 112 },   /* the same, with the tail climbing out of it */
-    { 40, 70, 110, 50,   100, 84, 100, 38,   60, 48, 40, 48,   30, 80, 72, 60,   80, 30, 114, 106 },   /* a hall of amplifiers */
-    { 60, 60, 110, 30,   90, 60, 44, 50,   70, 112, 10, 64,   5, 90, 56, 90,   70, 34, 122, 106 },   /* a steel room */
-    { 50, 70, 120, 50,   84, 74, 66, 56,   40, 48, 20, 64,   5, 112, 72, 100,   74, 22, 124, 108 },   /* a club */
-    { 50, 70, 120, 60,   104, 92, 96, 56,   40, 48, 30, 72,   5, 120, 72, 120,   92, 18, 124, 108 },   /* a club under a cathedral */
+/* ---- the stock projects ----
+ * Each stands on its own: its own tempo, key and effects, three built-in
+ * sounds, a few patterns and the song that plays them. The first has a sound
+ * for every pattern as well (scenes). The notes are pairs:
+ * what, then for how many steps (the character less '0'). What: '.' nothing,
+ * '-' the last note goes on, '0'-'?' step 0-15 of the scale, '@'-'O' the same
+ * accented, 'P'-'_' rolled. A '!'-'(' in front is that step's bend (1-3 up,
+ * 4-6 down) or, on DRONE, its stack. '|' ends a track: BASS, LEAD, DRONE, and
+ * on to the next pattern. */
+struct stock {
+    char name[VS_NAME_LEN];
+    uint8_t master[VS_NMPARAM], sound[VS_TRACKS], level[VS_TRACKS], lfo[VS_TRACKS][4];   /* its built-ins, how loud, and LFO 2 */
+    const char *notes;
 };
-static const struct { uint8_t sound[VS_TRACKS], level[VS_TRACKS], fx; const char *notes; } stock[] = {
-    /* ---- haunting ---- */
-    { { 5, 1, 0 }, { 84, 106, 84 }, 0,   /* 1 a lullaby in an empty house */
-      "0H.85@3<14|734352482343120873839284745343A208|0P!5@&3@|" },
-    { { 5, 0, 1 }, { 98, 110, 86 }, 0,   /* 2 someone sings underneath the floor */
-      "@P1@0@|.8D8!-4-4.87:%-658$-8|%0P'1@#0@|" },
-    { { 5, 1, 2 }, { 92, 104, 98 }, 1,   /* 3 nothing but air, and a bell that never lands twice in the same place */
-      "0@.H18.@|;7.585.9>3.;|$0P#3@!1@|" },
-    { { 3, 2, 0 }, { 112, 96, 80 }, 0,   /* 4 the procession: a heartbeat and an organ */
-      "@30=|465248261228365278H878|#0@!5@&3@%0@|" },
-    /* ---- heavy ---- */
-    { { 0, 3, 3 }, { 96, 84, 82 }, 2,   /* 5 the riff */
-      "@6042313@<.4@6045343A8$-8|.P7<!-488$-8|@6042313@<.4@6045343A808|" },
-    { { 2, 4, 3 }, { 98, 116, 72 }, 3,   /* 6 the foundry: a gallop, and chains on the backbeat */
-      "@20101@20101@20101A222@20101@20101@20101Q1Q1P2|.4@2.6@2P1.1.4@2.34102@2P1T1|@3.9A4@3.9E4|" },
-    { { 1, 0, 3 }, { 92, 86, 74 }, 2,   /* 7 it crawls */
-      "@D!-6-6A808@8&-8|.@@<!-4.@48$-8|%0P!1@%0@|" },
-    { { 0, 3, 3 }, { 98, 92, 82 }, 2,   /* 8 the storm: everything at once, picked as fast as it goes */
-      "@101010101010101@1010101P1P10101E151515151515151D1414141Q1Q11111|G<847848I<847858|@@!E8!D4!A4|" },
-    /* ---- dark, and it dances ---- */
-    { { 3, 4, 4 }, { 122, 108, 106 }, 4,   /* 9 the door: four to the floor */
-      "@4@4@4@301|.291.1@1.191.1.29191@1.19191|.2@1.3@1.301.201A2.2@1.3@1.301.2!51!A2|" },
-    { { 4, 5, 0 }, { 110, 100, 80 }, 4,   /* 10 the tunnel: a rolling bass that never stops */
-      "@1017101@1010171@1017101@1110161@1017101@1010171@1018101A111X111|.671H2.7.371.242E2.442|#0P!5@!1@|" },
-    { { 3, 5, 4 }, { 122, 98, 98 }, 4,   /* 11 the needle: acid in three against four */
-      "@4@4@4@4|@1017101A201.101D1!-101@1.181710101#@2.1011161|.3@1.201.701.1.3@1.201.3!A2.4|" },
-    { { 3, 1, 5 }, { 122, 96, 98 }, 5,   /* 12 the last dance: the lullaby comes back */
-      "@301@4@301@20111|G343524823431208G3839284745343A208|#0@!58&34!14|" },
+#define NO_LFO { 0, 3, 64, 0 }
+static const struct stock stocks[VS_STOCKS] = {
+    { "THE DROWNED ",   /* six patterns, each with its own sounds and effects (scenes, below): two haunting, two heavy, two to dance to */
+      { 20, 90, 120, 90,   118, 100, 112, 46,   30, 16, 70, 50,   30, 90, 82, 60,   100, 0, 120, 112,   116, 0, 2, 1 },
+      { 0, 0, 0 }, { 0, 0, 0 }, { NO_LFO, NO_LFO, NO_LFO },
+      /* haunting: a far choir over a hollow stack */ "0H.81H.8|.64:.438.41<.4|#0P$3@%0@|"
+      /* haunting: something breathing, and a voice in the wall */ "@2.103.:|.80<14.83:$-6.40<|%0P!1@#0@|"
+      /* heavy: the riff, falling */ "@6023424@<.4@6025444A:06|.P4@3818|@6023424@<.4@6025444A:06|"
+      /* heavy: a machine that growls between the blows */ "@8.202@3.1@8.212B212|.8@4.<@40202|@8.8@8.212!B4|"
+      /* dark dance: the drill, with a low chant */ "@101.101@1.17101@101.101@1110161|.202.201.3A2.4|0P!1@0@|"
+      /* dark dance: a slow hook over a rolling bass */ "@301@20171@301@212@301@20171E351A212|.4433316.40313.6|#0@!58!18|" },
+    { "FUNERAL TOLL",   /* doom: a slow riff in fifths that keeps falling on the tritone */
+      { 40, 70, 110, 60,   104, 84, 104, 40,   56, 48, 40, 50,   30, 90, 82, 60,   84, 24, 116, 108,   62, 0, 0, 2 },
+      { 2, 0, 1 }, { 84, 72, 78 }, { NO_LFO, { VS_PAN + 1, 5, 84, 0 }, NO_LFO },
+      /* the riff  */ "@<0212@:%-2D4@8042232D6322414|.@H878K::69886%-2|@<0212@<D4@8042232D6322414|"
+      /* the march */ "@3010212@3014232@3010212B414|7484K8:69286\"-2|@8@44232@8B414|"
+      /* the end   */ "@L&-4AL$-4|.8ND$-4.8=<;<|%@P!A@%D@|" },
+    { "BODY COUNT  ",   /* EBM: sixteenths in octaves, a struck plate for a backbeat */
+      { 60, 60, 110, 40,   80, 60, 40, 50,   60, 48, 10, 64,   5, 100, 50, 90,   70, 30, 122, 108,   122, 0, 2, 1 },
+      { 3, 1, 4 }, { 98, 118, 70 }, { NO_LFO, NO_LFO, NO_LFO },
+      /* the drill */ "@1017101@1017101@1017101@1016171@1017101@1017101A1118111A1016111|.4G1.7G1.7G1.571.1G1.1X1.1|@HA8|"
+      /* the push  */ "@101P171@1.101:1@101P171A1.16181|.4G1.271.4G1.1:1X1|@30302@313-2|"
+      /* the break */ "@2.1@2.1@2.201G161A201|.<G1.3.<G171X1X1|%@P'AP|" },
+    { "NO LIGHT    ",   /* dark ambient: LEAD's pattern is shorter, so it never falls twice in the same place */
+      { 20, 90, 120, 90,   118, 100, 112, 46,   30, 16, 70, 50,   30, 90, 82, 60,   100, 0, 120, 112,   50, 0, 4, 1 },
+      { 5, 2, 3 }, { 92, 127, 92 }, { NO_LFO, { VS_PAN + 1, 6, 104, 0 }, { VS_INDEX + 1, 7, 88, 0 } },
+      /* below  */ "0J.61D.<|;6.:86.6>8.<|&0P$1@'0@|"
+      /* deeper */ "3J.61>0>.4|.4:8.876.>|#3P&1D%0<|" },
 };
-/* What else each one has: pattern << 2 | track, step, setting, value for a lock; step SET_KIT: that
- * byte of the pattern's sound; track 3: that byte of its punch-in lane */
-enum { SET_KIT = 0xff, KIT_FX = offsetof(struct vs_kit, fx), KIT_LFO = offsetof(struct vs_kit, lfo) };
-static const uint8_t stock_set[][4] = {
-    { 2 << 2 | 0, SET_KIT, VS_NPARAM + VS_TUNE, 72 }, { 6 << 2 | 0, SET_KIT, VS_NPARAM + VS_TUNE, 54 }, { 6 << 2 | 0, SET_KIT, VS_NPARAM + VS_DRIVE, 84 },
-    { 6 << 2 | 0, SET_KIT, VS_NPARAM + VS_DTYPE, 117 }, { 6 << 2 | 0, SET_KIT, KIT_FX + VS_M_SINK, 24 }, { 7 << 2 | 0, SET_KIT, VS_GATE, 70 },
-    { 7 << 2 | 0, SET_KIT, VS_NPARAM + VS_TUNE, 72 }, { 7 << 2 | 0, SET_KIT, KIT_LFO + 12, VS_LEVEL + 1 }, { 7 << 2 | 0, SET_KIT, KIT_LFO + 13, 0 },
-    { 7 << 2 | 0, SET_KIT, KIT_LFO + 14, 34 }, { 7 << 2 | 0, SET_KIT, KIT_LFO + 15, 3 }, { 8 << 2 | 3, 0, 5, 192 },
-    { 9 << 2 | 0, SET_KIT, VS_NPARAM * 2 + VS_DUCK, 127 }, { 9 << 2 | 0, 14, VS_CUT, 44 }, { 9 << 2 | 0, 15, VS_CUT, 56 },
-    { 9 << 2 | 0, 28, VS_CUT, 40 }, { 9 << 2 | 0, 29, VS_CUT, 50 }, { 9 << 2 | 0, 30, VS_CUT, 62 },
-    { 9 << 2 | 0, 31, VS_CUT, 76 }, { 10 << 2 | 1, 8, VS_CUT, 72 }, { 10 << 2 | 1, 11, VS_CUT, 84 },
-    { 10 << 2 | 1, 13, VS_CUT, 66 }, { 10 << 2 | 1, 17, VS_CUT, 98 }, { 10 << 2 | 1, 21, VS_CUT, 36 },
-    { 10 << 2 | 3, 0, 1, 240 }, { 11 << 2 | 0, SET_KIT, VS_NPARAM + VS_TUNE, 90 }, { 11 << 2 | 0, SET_KIT, VS_NPARAM + VS_DRIVE, 46 },
+/* THE DROWNED's patterns: three built-in sounds, how loud, whose effects; then
+ * what is different in them: pattern, which byte of its struct vs_kit, value. */
+static const uint8_t scenes[][7] = {
+    { 5, 3, 2, 88, 98, 90, 3 },
+    { 5, 4, 3, 104, 88, 88, 3 },
+    { 2, 0, 1, 86, 72, 78, 1 },
+    { 1, 1, 1, 92, 100, 74, 1 },
+    { 3, 4, 4, 104, 80, 64, 2 },
+    { 4, 0, 0, 98, 80, 82, 2 },
 };
-/* end of the stock project */
+static const uint8_t scene_set[][3] = {
+    { 0, VS_NPARAM + VS_TUNE, 54 }, { 0, VS_NPARAM + VS_CUT, 54 }, { 1, VS_NPARAM + VS_CUT, 58 },
+    { 1, VS_NPARAM + VS_VRB, 84 }, { 2, VS_NPARAM + VS_CUT, 56 }, { 3, VS_NPARAM + VS_CUT, 76 },
+    { 3, VS_NPARAM + VS_TUNE, 36 }, { 4, VS_NPARAM + VS_CUT, 60 }, { 4, VS_NPARAM + VS_DECAY, 74 },
+    { 4, VS_NPARAM + VS_SUS, 40 }, { 5, VS_NPARAM + VS_CUT, 58 }, { 5, VS_NPARAM + VS_DECAY, 84 },
+    { 5, VS_GATE, 84 }, { 5, VS_SUS, 70 }, { 5, VS_DECAY, 76 },
+    { 5, 2 * VS_NPARAM + VS_DUCK, 120 },
+};
+/* their locks: project << 4 | pattern << 2 | track, step, parameter, value */
+#define SL(n, q, t, s, p, v) { (n) << 4 | (q) << 2 | (t), s, p, v }
+static const uint8_t stock_locks[][4] = {
+    SL(2, 0, 0, 14, VS_CUT, 52), SL(2, 0, 0, 15, VS_CUT, 62), SL(2, 0, 0, 28, VS_CUT, 46), SL(2, 0, 0, 30, VS_CUT, 62), SL(2, 0, 0, 31, VS_CUT, 74),
+};
 VS_CTRL static uint8_t bend_slide(unsigned t) { return t == VS_DRONE_T ? 72 : (uint8_t)(20 + 8 * t); }
 VS_CTRL static void bend_defaults(struct vs_state *s) { for (unsigned t = 0; t < VS_TRACKS; ++t) { s->bend[t][0] = 12; s->bend[t][1] = bend_slide(t); } }
 /* The sound in use becomes pattern q's, or the other way round */
@@ -1043,22 +1047,42 @@ VS_CTRL int vs_sound_builtin(unsigned t, unsigned i, struct vs_sound *s)
     return 1;
 }
 VS_CTRL static void set_title(const char *s) { for (unsigned i = 0; i < VS_NAME_LEN; ++i) st.name[i] = *s ? *s++ : ' '; }
-const char *vs_stock_name(unsigned i) { return i < VS_STOCKS ? stock_name : 0; }
-VS_CTRL void vs_engine_load_stock(void)
+const char *vs_stock_name(unsigned i) { return i < VS_STOCKS ? stocks[i].name : 0; }
+VS_CTRL void vs_engine_load_stock(unsigned n)
 {
+    const struct stock *k = &stocks[n % VS_STOCKS];
     kit_defaults();
-    copy(st.name, stock_name, VS_NAME_LEN); copy(st.mparam + VS_NFX, stock_global, sizeof stock_global);
-    st.song_len = sizeof stock / sizeof stock[0];
-    for (unsigned q = 0; q < st.song_len; ++q) {
-        struct vs_pattern *p = &st.pattern[q]; struct vs_kit *k = &st.kit[q];
-        const char *c = stock[q].notes;
-        copy(k->fx, stock_fx[stock[q].fx], VS_NFX);
+    copy(st.name, k->name, VS_NAME_LEN); copy(st.mparam, k->master, VS_NMPARAM);
+    for (unsigned t = 0; t < VS_TRACKS; ++t) {
+        struct vs_sound s;
+        vs_sound_builtin(t, k->sound[t], &s);
+        for (unsigned i = 0; i < 4; ++i) s.lfo[1][i] = k->lfo[t][i];
+        s.param[VS_LEVEL] = k->level[t];
+        vs_sound_set(t, &s);
+    }
+    kit_all(&st);                                           /* the same sound for every pattern */
+    if (!n) {                                               /* but in the first project each has its own */
+        for (unsigned q = 0; q < sizeof scenes / sizeof scenes[0]; ++q) {
+            const uint8_t *s = scenes[q]; struct vs_kit *d = &st.kit[q];
+            copy(d->fx, stocks[s[6]].master, VS_NFX);
+            for (unsigned t = 0; t < VS_TRACKS; ++t) {
+                struct vs_sound b;
+                vs_sound_builtin(t, s[t], &b);
+                copy(d->param[t], b.param, VS_NPARAM); copy(d->lfo[t], b.lfo, sizeof b.lfo);
+                d->param[t][VS_LEVEL] = s[3 + t];
+            }
+        }
+        for (unsigned i = 0; i < sizeof scene_set / sizeof scene_set[0]; ++i)
+            ((uint8_t *)&st.kit[scene_set[i][0]])[scene_set[i][1]] = scene_set[i][2];
+        kit_get(0);
+    }
+    const char *c = k->notes;
+    unsigned q = 0;
+    for (; *c; ++q) {
+        struct vs_pattern *p = &st.pattern[q];
+        unsigned bars = 1;
         for (unsigned t = 0; t < VS_TRACKS; ++t, ++c) {
             unsigned at = 0, last = 0;
-            struct vs_sound s;
-            vs_sound_builtin(t, stock[q].sound[t], &s);
-            copy(k->param[t], s.param, VS_NPARAM); copy(k->lfo[t], s.lfo, sizeof s.lfo);
-            k->param[t][VS_LEVEL] = stock[q].level[t];
             while (*c != '|') {
                 unsigned x = 0, w, len;
                 if (*c < '-') x = (unsigned)(*c++ - ' ') << 5;
@@ -1072,16 +1096,15 @@ VS_CTRL void vs_engine_load_stock(void)
                 at += len;
             }
             p->length[t] = (uint8_t)at;
+            if (at > bars * 16u) bars = at / 16u;
         }
-        st.song[q].pattern = (uint8_t)q; st.song[q].bars = 8;   /* twice through the longest */
+        st.song[q].pattern = (uint8_t)q; st.song[q].bars = (uint8_t)(bars < 2u ? 4u : bars * 2u);
     }
-    for (unsigned i = 0; i < sizeof stock_set / sizeof stock_set[0]; ++i) {
-        const uint8_t *l = stock_set[i]; const unsigned q = l[0] >> 2, t = l[0] & 3u;
-        if (l[1] == SET_KIT) ((uint8_t *)&st.kit[q])[l[2]] = l[3];
-        else if (t == VS_TRACKS) st.punch[q][l[2]] = l[3];
-        else vs_lock_set(q, l[1], t, l[2], l[3]);
+    st.song_len = (uint8_t)q;
+    for (unsigned i = 0; i < sizeof stock_locks / sizeof stock_locks[0]; ++i) {
+        const uint8_t *l = stock_locks[i];
+        if (l[0] >> 4 == n) vs_lock_set(l[0] >> 2 & 3u, l[1], l[0] & 3u, l[2], l[3]);
     }
-    kit_get(0);
 }
 /* NEW PROJECT: the same sounds, nothing in any pattern, no song */
 VS_CTRL void vs_engine_new_project(void) { kit_defaults(); set_title("NEW DEPTHS"); }
@@ -1184,7 +1207,7 @@ VS_CTRL void vs_engine_init(void)
     for (unsigned s = 0; s < VS_SHAPES; ++s) for (unsigned k = 0; k < 4; ++k) shape_ram[s][k] = semi_mul(shape_semi[s][k]);
     for (unsigned t = 0; t < VS_TRACKS; ++t) voice[t].rng = 0x13572468u + 0x9e3779b9u * (t + 1u);
     for (unsigned k = 0; k < 4; ++k) { lay[k].mot = k * 0x3a000000u; lay[k].drift = k * 0x51000000u; }
-    vs_engine_load_stock();
+    vs_engine_load_stock(1);                                /* FUNERAL TOLL */
     vs_engine_apply_all();
     for (unsigned l = 0; l < TK_LINES; ++l) { tk_cur[l] = m.tk_len[l]; tk_gn[l] = m.tk_g[l]; }
 }

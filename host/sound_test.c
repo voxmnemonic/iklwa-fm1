@@ -76,32 +76,25 @@ int main(void)
     CHECK(st.param[1][VS_CUT] == 11 && st.lfo[1][0][0] == VS_PAN + 1 && st.bend[1][0] == 7, "the saved one did not come back whole");
     vs_param_set(1, VS_CUT, 99); tap(VS_B_OCT_UP); tap(VS_B_OCT_DOWN);   /* leave the list and return: BACK is what it was then */
     turn(2, -1); key(white[0]); CHECK(st.param[1][VS_CUT] == 99, "an empty slot loaded something");
-    turn(2, -3); key(white[0]); CHECK(st.param[1][VS_CUT] == builtins[1][2].param[VS_CUT], "place 4 is %d", st.param[1][VS_CUT]);
+    turn(2, -3); key(white[0]); CHECK(st.param[1][VS_CUT] == 90, "place 4 is %d", st.param[1][VS_CUT]);
     key(white[3]); CHECK(st.param[1][VS_CUT] == 99, "BACK gave %d", st.param[1][VS_CUT]);
     /* over a built-in: asks first; clearing brings the built-in back */
     key(white[1]); CHECK(!have[16 + 3], "saved over a built-in without asking");
     key(white[1]); CHECK(have[16 + 3], "the second press did not save");
     key(white[2]); key(white[2]); CHECK(!have[16 + 3], "it did not clear");
-    key(white[0]); CHECK(st.param[1][VS_CUT] == builtins[1][2].param[VS_CUT], "the built-in is not back");
+    key(white[0]); CHECK(st.param[1][VS_CUT] == 90, "the built-in is not back");
     tap(VS_B_OCT_UP); key(white[0]); CHECK(st.param[2][VS_CUT] == default_kit[2][VS_CUT], "OCT+ is not the DRONE");
     tap(VS_B_OCT_UP); tap(VS_B_SAVE); CHECK(projects_saved, "past the DRONE are not the projects");
-    /* the stock project: in the last slot, whole and valid, and it stays */
+    /* the stock projects: in the last four slots, whole and valid, and they stay */
     st.slot = 0xff; tap(VS_B_SEQ); tap(VS_B_SAVE);
-    turn(2, 15); key(white[0]);
-    CHECK(!memcmp(st.name, vs_stock_name(0), VS_NAME_LEN) && st.slot == 15 && vs_state_valid(&st), "the stock project loaded as %.12s in %u", st.name, st.slot);
-    unsigned used[VS_TRACKS] = { 0 };
-    for (unsigned q = 0; q < st.song_len; ++q) {
-        CHECK(vs_state_valid(&st) && st.song[q].pattern == q, "the song skips pattern %u", q + 1);
-        static int32_t out[256];
-        vs_pattern_select(q); for (int i = 0; i < 3; ++i) { vs_lfo_tick(now += 20); vs_render(out, 128); }
-        for (unsigned t = 0; t < VS_TRACKS; ++t) {
+    for (unsigned i = 0; i < VS_STOCKS; ++i) {
+        turn(2, i ? 1 : 12); key(white[0]);
+        CHECK(!memcmp(st.name, vs_stock_name(i), VS_NAME_LEN) && st.slot == 12 + i && vs_state_valid(&st), "stock %u loaded as %.12s in %u", i, st.name, st.slot);
+        for (unsigned q = 0; q < st.song_len; ++q) for (unsigned t = 0; t < VS_TRACKS; ++t) {
             unsigned on = 0; for (unsigned k = 0; k < st.pattern[q].length[t]; ++k) on += st.pattern[q].steps[t][k] & 1u;
-            CHECK(on && !(st.pattern[q].length[t] & 7u), "stock pattern %u: %s has %u notes in %u steps", q + 1, vs_track_name(t), on, st.pattern[q].length[t]);
-            for (unsigned i = 0; i < VS_BUILTIN; ++i) { struct vs_sound s; vs_sound_builtin(t, i, &s); if (!memcmp(s.param, st.param[t], 12)) used[t] |= 1u << i; }
+            CHECK(on && !(st.pattern[q].length[t] & 7u), "stock %u pattern %u: %s has %u notes in %u steps", i, q + 1, vs_track_name(t), on, st.pattern[q].length[t]);
         }
-        for (unsigned a = 0; a < q; ++a) CHECK(memcmp(&st.kit[a], &st.kit[q], sizeof st.kit[a]), "patterns %u and %u sound the same", a + 1, q + 1);
     }
-    for (unsigned t = 0; t < VS_TRACKS; ++t) CHECK(used[t] == (1u << VS_BUILTIN) - 1u, "%s: the stock project plays sounds %x only", vs_track_name(t), used[t]);
     key(white[2]); key(white[2]); CHECK(!cleared, "a stock project was cleared");
     projects_saved = 0; key(white[1]); CHECK(!projects_saved, "saved over a stock project without asking");
     key(white[1]); CHECK(projects_saved, "the second press did not save");
