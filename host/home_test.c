@@ -15,7 +15,14 @@ int main(void)
     static const uint8_t black[3] = { 1, 3, 5 }, tank[3] = { VS_M_TDRIVE, VS_M_REGEN, VS_M_SINK };
     vs_engine_init(); vs_ui_init(0);
     struct vs_state *s = vs_state();
-    ms(6100); tap(VS_B_HOME);
+    /* the words after the boot: a key clears them and does nothing else, and so does time */
+    { uint8_t led[41]; struct vs_state was = *s;
+      ms(9000); vs_ui_leds(led); CHECK(!led[VS_B_SEQ], "the words were gone too soon");
+      in.keys = 1; ms(24); in.keys = 0; ms(24); vs_ui_leds(led);
+      CHECK(led[VS_B_SEQ] && !memcmp(&was, s, sizeof was), "a key did not clear the words, or did more than that");
+      vs_ui_init(0); ms(9000); tap(VS_B_PLAY); vs_ui_leds(led); CHECK(led[VS_B_SEQ] && !vs_running(), "PLAY did not just clear the words");
+      vs_ui_init(0); ms(14100); vs_ui_leds(led); CHECK(led[VS_B_SEQ], "the words stayed"); }
+    tap(VS_B_HOME);
     for (int t = 0; t < VS_TRACKS; ++t) {
         in.keys = 1u << black[t]; ms(24); in.keys = 0; ms(24);
         for (int k = 0; k < 4; ++k) {

@@ -17,7 +17,7 @@ int main(void)
 {
     static const uint8_t white[16] = { 0,2,4,6,7,9,11,12,14,16,18,19,21,23,24,26 }, black[3] = { 1,3,5 };
     vs_engine_init(); vs_engine_new_project(); vs_engine_apply_all(); vs_ui_init(0);
-    ms(6000); tap(VS_B_EDIT);
+    ms(14100); tap(VS_B_EDIT);
     uint8_t tune[VS_TRACKS]; for (int t = 0; t < VS_TRACKS; ++t) tune[t] = st.param[t][VS_TUNE];
     /* by hand, every track, at every RANGE */
     for (unsigned t = 0; t < VS_TRACKS; ++t) {

@@ -23,7 +23,11 @@ static void tap(int x) { in.buttons = 1u << x; ms(27); in.buttons = 0; ms(27); }
 static void pick(unsigned q) { vs_pattern_select(q); ms(30); }
 int main(void)
 {
-    vs_engine_init(); vs_engine_new_project(); vs_engine_apply_all(); vs_ui_init(0); ms(6100);
+    vs_engine_init(); vs_engine_new_project(); vs_engine_apply_all(); vs_ui_init(0);
+    /* started over the link while the words still scroll: the sound changes all the same */
+    st.kit[1].param[0][VS_CUT] = 99; vs_transport(1); ms(300); vs_pattern_select(1); ms(4000);
+    CHECK(st.current == 1 && coef[0].cut == 99 << 16, "no new sound during the intro");
+    vs_transport(0); ms(30); vs_transport(0); vs_engine_new_project(); vs_engine_apply_all(); was = 0; ms(10500);
     /* stopped: three patterns, three sounds */
     static const uint8_t cut[3] = { 20, 60, 110 }, table[3] = { 5, 57, 122 }, regen[3] = { 10, 60, 100 };
     for (unsigned q = 0; q < 3; ++q) {
