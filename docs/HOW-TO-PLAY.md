@@ -3,7 +3,8 @@
 IKLwA turns the M-VAVE FM-1 into a three-track synth: **BASS**, **LEAD** and **DRONE**, a chorus, and
 the **TANK**, a feedback reverb you play. The screen is red on black.
 
-When it starts, press any key to skip the boot screen, then press **PLAY**. The first time, that is FUNERAL TOLL, one of three
+When it starts, the boot screen sinks and a few words to She Who Weeps scroll up. They clear by themselves, or press any key to
+skip to the grid. Then press **PLAY**. The first time, that is FUNERAL TOLL, one of three
 [stock projects](#the-stock-projects).
 
 **On this page:** [the controls](#the-controls) · [the stock projects](#the-stock-projects) · [the grid](#the-grid-seq) ·
