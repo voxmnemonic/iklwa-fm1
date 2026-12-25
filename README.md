@@ -5,7 +5,7 @@
 **A dark little synth for the M-VAVE FM-1.** Three tracks, BASS, LEAD and DRONE, into a chorus and the
 TANK: a feedback reverb with the overdrive inside it, that you play with your hands.
 
-[![Build firmware](https://github.com/voxmnemonic/unnamed-fm1/actions/workflows/build.yml/badge.svg)](https://github.com/voxmnemonic/unnamed-fm1/actions/workflows/build.yml)
+[![Build firmware](https://github.com/voxmnemonic/iklwa-fm1/actions/workflows/build.yml/badge.svg)](https://github.com/voxmnemonic/iklwa-fm1/actions/workflows/build.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSING.md)
 
 <img src="docs/screens/home.png" width="240" alt="HOME: She Who Weeps and the three tracks' filters"> <img src="docs/screens/grid_bass.png" width="240" alt="The grid, with BODY COUNT's bass line"> <img src="docs/screens/table.png" width="240" alt="LEAD's wavetables">
@@ -14,8 +14,8 @@ TANK: a feedback reverb with the overdrive inside it, that you play with your ha
 
 | | |
 |---|---|
-| **Try it, no FM-1 needed** | [Run it in the FM-1 browser emulator](https://joakimeriksson.github.io/fm1-emu/?package=https://raw.githubusercontent.com/voxmnemonic/unnamed-fm1/iklwa-preview/IKLwA-FM1.fwsc&name=IKLwA&mhz=200) |
-| **Download the firmware** | [IKLwA-FM1.fwsc](https://raw.githubusercontent.com/voxmnemonic/unnamed-fm1/iklwa-preview/IKLwA-FM1.fwsc), the latest preview build |
+| **Try it, no FM-1 needed** | [Run it in the FM-1 browser emulator](https://joakimeriksson.github.io/fm1-emu/?package=https://raw.githubusercontent.com/voxmnemonic/iklwa-fm1/iklwa-preview/IKLwA-FM1.fwsc&name=IKLwA&mhz=200) |
+| **Download the firmware** | [IKLwA-FM1.fwsc](https://raw.githubusercontent.com/voxmnemonic/iklwa-fm1/iklwa-preview/IKLwA-FM1.fwsc), the latest preview build |
 | **Learn to play it** | [How to play it](docs/HOW-TO-PLAY.md) |
 
 > [!WARNING]
@@ -61,7 +61,7 @@ IKLwA plays on its own, or follows any drum machine's clock over MIDI. It has a 
 
 ## Help, and the code
 
-Something wrong, or an idea? Open an [issue](https://github.com/voxmnemonic/unnamed-fm1/issues) and say which build you have and
+Something wrong, or an idea? Open an [issue](https://github.com/voxmnemonic/iklwa-fm1/issues) and say which build you have and
 what was on the screen. To build it yourself: [Building and testing](docs/BUILDING.md). What changed: [Changelog](CHANGELOG.md).
 
 Copyright (C) 2026 Vox (VoXTECH), GPL-3.0-only with the FM1 SDK linking exception, on M-VAVE's
