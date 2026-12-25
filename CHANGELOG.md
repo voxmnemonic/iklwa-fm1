@@ -5,6 +5,8 @@
 - She Who Weeps talks with CUdGEL's Magic Maker while the two are linked, taking turns. It needs a CUdGEL build that does it too.
 - Steadier with an incoming clock, above all over Bluetooth, where the pulses come in clumps: the steps follow the clock's average
   instead of each pulse, and TEMPO reads it more exactly. While a clock comes in, the LINK page shows how uneven it is.
+- Fixed: after a gap in the incoming clock, as when Bluetooth drops out for a moment, the steps could run seconds ahead or behind
+  and stay there. They now find their place again.
 - Three new stock projects that need no drum machine: FUNERAL TOLL (doom), BODY COUNT (heavy EBM) and NO LIGHT (dark ambient), each
   with its patterns and a song. They are in project slots 14 to 16 until you save over them. They replace the old demo.
 - 18 new built-in sounds, six a track. GROWL, on BASS, is the one to hold down.

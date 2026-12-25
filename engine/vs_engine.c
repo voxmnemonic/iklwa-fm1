@@ -1175,11 +1175,13 @@ VS_CTRL void vs_note_name(unsigned t, unsigned note, char out[5])
  * Bluetooth they come in clumps, up to 15 ms late, so no step waits for its
  * pulse: the audio side fits a line through the last 64 or so (clk_due, when
  * the next one should come, and clk_len, the time between two) and the steps
- * play from the line. Times are samples, Q8, and wrap. */
+ * play from the line. After a silence the line still stands: late pulses fall
+ * on it, and if they were lost it tells how many. Times are samples, Q8, and wrap. */
 #define CLK_N 64u
 #define CLK_FAR (25 * 11290)                              /* 25 ms: more than a late pulse, the tempo has changed */
 static volatile uint32_t clk_count, clk_base;             /* pulses; and as many at PLAY */
 static uint32_t clk_seen, clk_now, clk_due, clk_idle = 1u << 30;
+static int32_t clk_was;                                   /* how far off the first of those was */
 static volatile uint32_t clk_len; static volatile int32_t clk_wob;
 static volatile uint8_t clk_n; static uint8_t clk_p, clk_far;     /* pulses the line rests on; since PLAY; times too far off in a row */
 void vs_clock_pulse(void) { ++clk_count; }
@@ -1196,14 +1198,20 @@ VS_AUDIO_CODE static void clock_follow(unsigned frames)
     if (clk_idle < (1u << 30)) clk_idle += frames;
     unsigned one = 1;                                       /* pulses that come at once count as one */
     for (uint32_t g = clk_count; clk_seen != g; ++clk_seen) {
-        if (clk_idle >= VS_SR / 2) clk_n = clk_far = 0;
+        if (clk_idle >= (running && clk_p ? 60 * VS_SR : VS_SR / 2)) clk_n = clk_far = 0;     /* a new clock */
         clk_idle = 0;
         int32_t e = (int32_t)(clk_now - clk_due), a = e < 0 ? -e : e;
         if (!clk_n || !clk_p) { clk_due = clk_now; e = a = 0; if (!clk_n) { clk_len = m.step_q8 / 6u; clk_wob = 0; } }
         clk_wob = a > clk_wob ? a : clk_wob - (clk_wob >> 7);
+        if (one && a < clk_was - (int32_t)clk_len) clk_far = 0;          /* late ones, still catching up: wait */
+        if (!clk_far) clk_was = a;
         if (a < CLK_FAR || clk_n < 8u) clk_far = 0;
         else if ((clk_far += (uint8_t)one) < 4u) e = 0;     /* a hold-up on the way, and the clump after it: carry on */
-        else clk_n = 4;                                     /* a new tempo: learn it fast */
+        else if (a < 2 * CLK_FAR || a - a / 4 >= clk_was) clk_n = 4;     /* further off each time, a new tempo: learn it fast */
+        else {                                              /* off and staying there: pulses were lost, count them */
+            int32_t len = (int32_t)clk_len, gone = (e + (e < 0 ? -len : len) / 2) / len;
+            clk_base -= (uint32_t)gone; gone *= len; clk_due += (uint32_t)gone; e -= gone; clk_far = 0;
+        }
         one = 0;
         /* the gains of a least-squares line through n points; once the tempo is known, PLAY only moves the line */
         int32_t n = clk_n < CLK_N ? ++clk_n : CLK_N, d = n * (n + 1), k = 4 * n - 2;
@@ -2007,7 +2015,7 @@ VS_AUDIO_CODE void vs_render(int32_t *out, unsigned frames)
         int32_t k = (int32_t)(tick * 6u - (clk_seen - clk_base));   /* pulses from the next one to the step */
         if (!tick && !k) countdown = (int)frames + 1;       /* PLAY waits for the first */
         else {
-            if (k > 48 || k < -48) { clk_base += (uint32_t)-k; k = 0; }   /* a clock with no Start: from here */
+            if (!clk_far && (k > 48 || k < -48)) { clk_base += (uint32_t)-k; k = 0; }   /* a clock with no Start: from here */
             countdown = 1 + ((int32_t)(clk_due - clk_now + clk_len * (uint32_t)k) >> 8)
                       + ((tick & 1u) ? (int)(((m.step_q8 >> 8) * (uint32_t)m.swing_q16) >> 16) : 0);
             if (countdown < 1) countdown = 1;

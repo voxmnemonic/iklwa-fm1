@@ -100,7 +100,27 @@ int main(void)
     even(step_at, steps - 24, steps, 1, 4410);
     printf("a 0.3 s gap: %d steps, %d pulses, then off by %.1f ms\n", steps, pulses, worst);
     CHECK(worst < 4 && abs(steps - pulses / 6) <= 1, "a gap");
-    ble = 0; vs_transport(0); run(1, 0);
+    /* longer ones, and pulses that never come: the steps must end up where the sender's are */
+    static const double gaps[] = { 0.1, 0.3, 0.6, 1, 2, 3, 5 }, at_bpm[] = { 90, 120, 174 };
+    for (int lose = 0; lose < 2; ++lose) for (int b = 0; b < 3; ++b) for (unsigned g = 0; g < 7; ++g) {
+        double every = 44100 * 2.5 / at_bpm[b], len = every * 6, gap = gaps[g] * 44100;
+        ble = 11.25 * 44.1; vs_mparam_set(VS_M_TEMPO, (int)at_bpm[b]);   /* as vs_midi_poll does */
+        run(4, at_bpm[b]); play(); double from = sent; run(8, at_bpm[b]);
+        if (lose) { sent += every * (int)(gap / every); next_in = -1; } else next_in = now + gap;
+        run(gaps[g] + 8, at_bpm[b]);
+        double off = 0; for (int i = steps - 16; i < steps; ++i) off += (step_at[i] - from - i * len) / 44.1 / 16;
+        CHECK(off > -5 && off < 30, "%g BPM, %g s %s: steps %.0f ms late", at_bpm[b], gaps[g], lose ? "lost" : "held up", off);
+        vs_transport(0); run(1, 0);
+    }
+    /* TEMPO turned on the sender while it plays is no loss */
+    for (int d = -1; d < 2; d += 2) {
+        srand(9); run(4, 120); play(); for (int i = 0; i <= 40; ++i) run(0.2, 120 + d * i); run(8, 120 + d * 40);
+        double len = 44100 * 15 / (120.0 + d * 40); int due = steps * 6;
+        even(step_at, steps - 24, steps, 1, len);
+        CHECK(worst < 4 && abs(due - pulses) <= 7, "TEMPO turned to %d: off by %.1f ms, %d pulses for %d", 120 + d * 40, worst, due, pulses);
+        vs_transport(0); run(1, 0);
+    }
+    ble = 0; vs_mparam_set(VS_M_TEMPO, 90);
 
     /* swing: odd steps late by about a sixth of a step at swing 64 */
     vs_mparam_set(VS_M_SWING, 64); run(3, 90); play(); run(10, 90);
