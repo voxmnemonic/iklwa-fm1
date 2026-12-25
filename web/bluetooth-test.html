@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only
+     Plays CUdGEL's part for one FM-1 over Bluetooth MIDI: clock, Start, Stop, a kick that ducks, and drums from this
+     computer to hear IKLwA against. Open it in Chrome. Nothing leaves the computer. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IKLwA Bluetooth test</title>
+<style>
+:root{color-scheme:dark}
+body{background:#000;color:#ff3b30;font:16px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:0 auto;max-width:640px;padding:24px 20px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:28px 0 8px;border-top:1px solid #ff3b30;padding-top:12px}
+p{margin:6px 0}button,select{font:inherit;color:#ff3b30;background:#000;border:1px solid #ff3b30;padding:10px 18px;border-radius:0;max-width:100%}
+button{cursor:pointer}button:disabled{opacity:.4;cursor:default}button.on{background:#ff3b30;color:#000}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+label{display:block;margin:12px 0}input[type=range]{width:100%;accent-color:#ff3b30}
+pre{border:1px solid #ff3b30;padding:12px;white-space:pre-wrap;margin:8px 0}
+</style></head><body>
+<h1>IKLwA Bluetooth test</h1>
+<p>This page plays CUdGEL's part. The drums come from this computer, the synth from your FM-1.</p>
+<h2>1. Find the FM-1</h2>
+<p>Connect it in Audio MIDI Setup first (Window, Show MIDI Studio, Bluetooth).</p>
+<p><button id="find">FIND IT</button></p>
+<p><select id="port" aria-label="MIDI output" hidden></select></p>
+<p id="state" role="status">Not connected.</p>
+<h2>2. Play</h2>
+<p><button id="play" disabled>PLAY</button></p>
+<label>Tempo: <span id="bpmv">100</span> BPM<input type="range" id="bpm" min="60" max="180" value="100"></label>
+<label>Hold the drums back: <span id="holdv">0</span> ms<input type="range" id="hold" min="0" max="80" value="0"></label>
+<p>Move this until the drums and the synth hit together.</p>
+<h2>3. Tell Claude</h2>
+<pre id="out">Nothing measured yet.</pre>
+<p><button id="copy">COPY</button></p>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), AHEAD = 150;
+let midi, out, ctx, next = 0, n = 0, playing = false, want = false, asked = {}, ask = 0, lost = 0, trips = [];
+const bpm = () => +$('bpm').value, hold = () => +$('hold').value;
+
+$('find').onclick = async () => {
+  if (!navigator.requestMIDIAccess) { $('state').textContent = 'This browser has no MIDI. Open the page in Chrome.'; return; }
+  try { midi = midi || await navigator.requestMIDIAccess(); } catch (e) { $('state').textContent = 'Chrome was not allowed to use MIDI: ' + e.message; return; }
+  midi.onstatechange = list; list();
+};
+function list() {
+  const all = [...midi.outputs.values()].filter(p => p.state === 'connected'), was = out && out.id;
+  $('port').replaceChildren(...all.map(p => new Option(p.name, p.id)));
+  $('port').hidden = !all.length;
+  const pick = all.find(p => p.id === was) || all.find(p => /fm-?1|ble/i.test(p.name)) || all[0];
+  if (!pick) { out = null; $('play').disabled = true; $('state').textContent = 'No MIDI device found. Connect the FM-1 in Audio MIDI Setup, then try again.'; return; }
+  $('port').value = pick.id; use(pick);
+}
+$('port').onchange = () => use(midi.outputs.get($('port').value));
+function use(p) {
+  if (!out || out.id !== p.id) { trips = []; asked = {}; lost = 0; next = 0; }
+  out = p; $('play').disabled = false; $('state').textContent = 'Sending to ' + p.name + '.';
+  for (const i of midi.inputs.values()) i.onmidimessage = heard;
+}
+function heard(e) {                                    /* IKLwA answers CC 107 with CC 108, the same value */
+  const [a, b, c] = e.data;
+  if (a !== 0xb9 || b !== 108 || !(c in asked)) return;
+  trips.push(performance.now() - asked[c]); delete asked[c];
+  if (trips.length > 400) trips.shift();
+}
+/* a moment on this computer's clock -> the audio clock, counting the way to the speaker */
+function at(t) {
+  const s = ctx.getOutputTimestamp ? ctx.getOutputTimestamp() : {};
+  if (s.performanceTime) return s.contextTime + (t - s.performanceTime) / 1000;
+  return ctx.currentTime + (t - performance.now()) / 1000 - (ctx.outputLatency || 0);
+}
+function drum(t, kick) {
+  const when = Math.max(ctx.currentTime, at(t)), o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = kick ? 'sine' : 'square';
+  o.frequency.setValueAtTime(kick ? 180 : 6000, when); if (kick) o.frequency.exponentialRampToValueAtTime(48, when + .06);
+  g.gain.setValueAtTime(kick ? .8 : .06, when); g.gain.exponentialRampToValueAtTime(.001, when + (kick ? .2 : .03));
+  o.connect(g).connect(ctx.destination); o.start(when); o.stop(when + .25);
+}
+function pump() {
+  if (!out) return;
+  const now = performance.now();
+  if (next < now) next = now + 20;                     /* first time, or the page slept */
+  for (; next < now + AHEAD; next += 60000 / bpm() / 24) {
+    if (want !== playing) { playing = want; n = 0; out.send([playing ? 0xfa : 0xfc], next); }
+    out.send([0xf8], next);
+    if (playing) {
+      if (n % 24 === 0) { out.send([0x99, 36, 110], next); drum(next + hold(), true); }
+      if (n % 24 === 6) out.send([0x89, 36, 0], next);
+      if (n % 12 === 0) drum(next + hold(), false);
+      ++n;
+    }
+  }
+}
+function question() {
+  if (!out) return;
+  const now = performance.now();
+  for (const k in asked) if (now - asked[k] > 2000) { delete asked[k]; ++lost; }
+  ask = (ask + 1) % 128; asked[ask] = now; out.send([0xb9, 107, ask]);
+  const s = [...trips].sort((a, b) => a - b), q = p => s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(1);
+  $('out').textContent = s.length
+    ? `Device: ${out.name}\nThere and back: ${q(.5)} ms typical, ${q(0)} best, ${q(.95)} slow, ${q(1)} worst\nAnswers: ${s.length}, missing: ${lost}\nTempo: ${bpm()} BPM, drums held back: ${hold()} ms`
+    : `Device: ${out.name}\nNo answer from IKLwA yet (missing: ${lost}).\nTempo: ${bpm()} BPM, drums held back: ${hold()} ms`;
+}
+$('play').onclick = async () => {
+  ctx = ctx || new AudioContext({ latencyHint: 'interactive' }); await ctx.resume();
+  want = !want; $('play').textContent = want ? 'STOP' : 'PLAY'; $('play').classList.toggle('on', want);
+};
+for (const k of ['bpm', 'hold']) $(k).oninput = () => { $(k + 'v').textContent = $(k).value; };
+$('copy').onclick = async () => { await navigator.clipboard.writeText($('out').textContent); $('copy').textContent = 'COPIED'; setTimeout(() => $('copy').textContent = 'COPY', 1500); };
+setInterval(pump, 25); setInterval(question, 311);
+</script></body></html>

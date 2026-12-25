@@ -4,7 +4,7 @@
 #include <string.h>
 #include "../ui/vs_ui.c"
 static uint32_t now = 1;
-static uint32_t fm1_millis(void) { return now; }
+static int fm1_midi_send(const uint8_t *m, size_t n) { (void)m; (void)n; return 0; }
 #include "../firmware/vs_midi.h"
 
 static int fails;

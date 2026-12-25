@@ -265,6 +265,8 @@ CUdGEL's side of the USB-C link is still in testing and not in a CUdGEL release 
 connect the two with a USB-C data cable, then on CUdGEL hold EDIT and press GLO. Both run on their batteries.
 
 On the LINK page **K1-K4** choose what to follow: its clock and transport, its patterns, which drum ducks, its held moves.
+While a clock comes in, the bottom line shows its wobble: how far off its pulses come, in milliseconds. Over Bluetooth 5 to 15 is
+normal. The steps even it out.
 
 <img src="screens/talk.png" width="240" alt="HOME while linked: She Who Weeps says I CAN HEAR YOU THROUGH THE WATER">
 
@@ -283,6 +285,7 @@ also at the bottom of the grid and the other pages. If he falls silent, she says
 | Channels 1-3, pitch bend | Bends that track, as far as its RANGE |
 | Channel 10, notes 36-43 | Eight drums that duck the sound; they make no sound here. 36 is the kick |
 | Channel 10, CC 102-105 | Hold BLOOM, ENTOMB, DROWN, DESCENT (64 and up is held) |
+| Channel 10, CC 107 | Answers with CC 108 and the same value, so the other end knows it is IKLwA |
 
 ---
 

@@ -812,8 +812,10 @@ static void draw_link(uint32_t now)
     static const char *const yes[4] = { "CUdGEL", "FOLLOW", "", "SHARED" };
     for (int k = 0; k < 4; ++k) if (k != 2) { r[k].v = (s->link & bit[k]) != 0; scopy(r[k].value, r[k].v ? yes[k] : "OWN", sizeof r[k].value); }
     vs_mparam_format(VS_M_DKFROM, r[2].value); r[2].v = s->mparam[VS_M_DKFROM];
+    int w = vs_clock_wobble(); char say[28] = "CLOCK WOBBLE, MS: ";
+    if (w >= 0) sint(say + 18, w, 1);
     picture_page(on ? "LINK   CONNECTED" : "LINK   ALONE", on ? "LINKED" : "ALONE", 0, 1, r,
-                 on ? "EVERYTHING HERE IS FROM ITS CABLE" : "ON CUdGEL: HOLD EDIT, PRESS GLO", now);
+                 w >= 0 ? say : on ? "IT HEARS CUdGEL" : "ON CUdGEL: HOLD EDIT, PRESS GLO", now);
     vs_gfx_rect(12, 64, 78, 42, INK); vs_gfx_text_bold(21, 81, "CUdGEL", BG, 1); vs_gfx_rect(18, 70, 66, 2, BG);
     frame2(150, 64, 78, 42, INK); vs_gfx_text_bold(159, 81, "IKLwA", INK, 1);
     if (on) {

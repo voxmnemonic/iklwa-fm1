@@ -32,6 +32,8 @@ int fm1_screen_submit(unsigned x, unsigned y, unsigned w, unsigned h, uint16_t *
 static uint32_t host_ms;
 uint32_t fm1_millis(void) { return host_ms += 50; }
 void fm1_audio_stats_read(struct fm1_audio_stats *s) { memset(s, 0, sizeof *s); }
+static uint8_t said[3]; static int sent;
+int fm1_midi_send(const uint8_t *m, size_t n) { memcpy(said, m, n < 3 ? n : 3); ++sent; return 0; }
 /* Bluetooth API: only referenced (SDK link contract), never called here */
 int fm1_ble_set_role(enum fm1_ble_role r) { (void)r; return 0; }
 int fm1_ble_scan(void) { return 0; }
@@ -164,15 +166,17 @@ int main(void)
     CHECK(vs_running(), "MIDI start runs transport");
     vs_device_midi((const uint8_t[]){0xfc}, 1); vs_render(buf, 128);
     CHECK(!vs_running(), "MIDI stop");
-    /* MIDI clock at 133 BPM (a beat every 451 ms): TEMPO follows once two beats agree */
+    /* MIDI clock at 133 BPM (a pulse every 829 samples): TEMPO follows, from the control loop only */
     vs_mparam_set(VS_M_TEMPO, 90);
-    for (unsigned beat = 0; beat < 4; ++beat) {
-        host_ms = 1000u + beat * 451u - 50u;            /* the next fm1_millis() call */
-        for (unsigned c = 0; c < 24; ++c) vs_device_midi((const uint8_t[]){0xf8}, 1);
+    for (unsigned at = 0, due = 0; at < 90 * 829; at += 128) {
+        for (; due <= at; due += 829) vs_device_midi((const uint8_t[]){0xf8}, 1);
+        vs_render(buf, 128);
     }
     CHECK(st->mparam[VS_M_TEMPO] == 90, "but not from the MIDI task");
     vs_midi_poll();
     CHECK(st->mparam[VS_M_TEMPO] == 133, "MIDI clock sets TEMPO");
+    vs_device_midi((const uint8_t[]){0xb9, 107, 5}, 3); CHECK(!sent, "no answer from the MIDI task");
+    vs_midi_poll(); vs_midi_poll(); CHECK(sent == 1 && said[0] == 0xb9 && said[1] == 108 && said[2] == 5, "IKLwA? Yes, once");
     vs_device_midi((const uint8_t[]){0xc2, 2}, 2);
     CHECK(st->current == 2, "Program Change 2 picks pattern 3");
     vs_device_midi((const uint8_t[]){0xc0, 20}, 2);
