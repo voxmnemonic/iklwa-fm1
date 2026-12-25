@@ -85,11 +85,11 @@ int main(void)
     key(white[0]); CHECK(st.param[1][VS_CUT] == 90, "the built-in is not back");
     tap(VS_B_OCT_UP); key(white[0]); CHECK(st.param[2][VS_CUT] == default_kit[2][VS_CUT], "OCT+ is not the DRONE");
     tap(VS_B_OCT_UP); tap(VS_B_SAVE); CHECK(projects_saved, "past the DRONE are not the projects");
-    /* the stock projects: in the last three slots, whole and valid, and they stay */
+    /* the stock projects: in the last four slots, whole and valid, and they stay */
     st.slot = 0xff; tap(VS_B_SEQ); tap(VS_B_SAVE);
     for (unsigned i = 0; i < VS_STOCKS; ++i) {
-        turn(2, i ? 1 : 13); key(white[0]);
-        CHECK(!memcmp(st.name, vs_stock_name(i), VS_NAME_LEN) && st.slot == 13 + i && vs_state_valid(&st), "stock %u loaded as %.12s in %u", i, st.name, st.slot);
+        turn(2, i ? 1 : 12); key(white[0]);
+        CHECK(!memcmp(st.name, vs_stock_name(i), VS_NAME_LEN) && st.slot == 12 + i && vs_state_valid(&st), "stock %u loaded as %.12s in %u", i, st.name, st.slot);
         for (unsigned q = 0; q < st.song_len; ++q) for (unsigned t = 0; t < VS_TRACKS; ++t) {
             unsigned on = 0; for (unsigned k = 0; k < st.pattern[q].length[t]; ++k) on += st.pattern[q].steps[t][k] & 1u;
             CHECK(on && !(st.pattern[q].length[t] & 7u), "stock %u pattern %u: %s has %u notes in %u steps", i, q + 1, vs_track_name(t), on, st.pattern[q].length[t]);

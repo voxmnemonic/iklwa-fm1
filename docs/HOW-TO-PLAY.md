@@ -4,7 +4,7 @@ IKLwA turns the M-VAVE FM-1 into a three-track synth: **BASS**, **LEAD** and **D
 the **TANK**, a feedback reverb you play. The screen is red on black.
 
 When it starts, the boot screen sinks and a few words to She Who Weeps scroll up. They clear by themselves, or press any key to
-skip to the grid. Then press **PLAY**. The first time, that is FUNERAL TOLL, one of three
+skip to the grid. Then press **PLAY**. The first time, that is FUNERAL TOLL, one of four
 [stock projects](#the-stock-projects).
 
 **On this page:** [the controls](#the-controls) · [the stock projects](#the-stock-projects) · [the grid](#the-grid-seq) ·
@@ -31,16 +31,17 @@ skip to the grid. Then press **PLAY**. The first time, that is FUNERAL TOLL, one
 
 | Slot | Project | What it is | Patterns |
 |---|---|---|---|
+| 13 | **THE DROWNED** | All of it at 116 BPM, and every pattern has its own sounds and effects | 1 and 2 haunting, 3 and 4 heavy, 5 and 6 dark and danceable |
 | 14 | **FUNERAL TOLL** | Doom, 62 BPM. A slow riff in fifths that keeps falling on the tritone | 1 the riff, 2 the march, 3 the end |
 | 15 | **BODY COUNT** | Heavy EBM, 122 BPM. Sixteenths in octaves, with a struck plate for a backbeat | 1 the drill, 2 the push, 3 the break |
 | 16 | **NO LIGHT** | Dark ambient, 50 BPM. LEAD's pattern is shorter than the others, so it keeps landing somewhere new | 1 below, 2 deeper |
 
 **To load one:** tap SAVE, turn K1 to its slot, and tap white key 1. Nothing else needs to be plugged in.
 
-**To hear the rest of it:** hold HOME and tap white key 1, 2 or 3 for its patterns. Or turn on its song: tap GLO three times, then
+**To hear the rest of it:** hold HOME and tap a white key from 1 up for its patterns. Or turn on its song: tap GLO three times, then
 white key 3.
 
-They stay in the last three slots until you save over them. Clear the slot and the stock project is back.
+They stay in the last four slots until you save over them. Clear the slot and the stock project is back.
 
 ## The grid (SEQ)
 
@@ -221,7 +222,7 @@ accents, ALL mixes them. Tap the same key again to undo it, or another key to ad
 
 <img src="screens/files.png" width="240" alt="The FILES page">
 
-16 project slots, the last three with the [stock projects](#the-stock-projects) in them until you save there. **K1** picks a slot, **K3** moves along the project's name and **K4** changes the letter. White key **1**
+16 project slots, the last four with the [stock projects](#the-stock-projects) in them until you save there. **K1** picks a slot, **K3** moves along the project's name and **K4** changes the letter. White key **1**
 loads, **2** saves (so does SAVE again), **3** clears the slot, **4** starts an empty project with the same sounds. When
 something needs confirming, the screen asks you to press again.
 

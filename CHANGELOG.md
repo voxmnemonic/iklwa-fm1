@@ -2,6 +2,9 @@
 
 ## Unreleased (0.1.0)
 
+- A fourth stock project, THE DROWNED, in slot 13: six patterns, two haunting, two heavy and two dark ones to dance to, each with its
+  own sounds and effects. The other three are as they were.
+- Fixed: a small click when the next pattern's sound was much quieter or louder than the one before.
 - Every pattern has its own sound: all three tracks, their LFOs and bend settings, the mixer and the effects. Everything changes at
   once on the pattern's first step. Tempo, swing, key and scale stay with the project. Your projects still load and sound the same:
   each pattern starts with the project's sound. An older build can't load projects saved from this one on.

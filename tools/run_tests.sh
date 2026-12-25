@@ -14,7 +14,7 @@ T=build/fm1-synth
 host() { n=$1; shift; gcc $SAN -o "build/$n" "host/$n.c" "$@" -lm; }
 t_tables()      { python3 tools/check_tables.py; }
 t_golden()      { gcc -O2 -Wno-unused-function -o build/golden_test host/golden_test.c -lm; ./build/golden_test; }
-t_render()      { host render_demo engine/vs_engine.c; for p in 0 1 2; do for q in 0 1 2; do ./build/render_demo build/p$p$q.wav $p $q 8; done; done; }
+t_render()      { host render_demo engine/vs_engine.c; for p in 0 1 2 3; do for q in 0 1 2 3 4 5; do ./build/render_demo build/p$p$q.wav $p $q 4; done; done; }
 t_tank()        { host tank_test engine/vs_engine.c; ./build/tank_test; }
 t_tank_tone()   { host tank_tone_test; ./build/tank_tone_test; }
 t_voice()       { host voice_test; ./build/voice_test; }
