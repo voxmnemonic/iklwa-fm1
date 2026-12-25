@@ -1333,11 +1333,19 @@ static void home_knobs(uint32_t now)
     }
 }
 
-/* --- Boot: she stands there, the name comes up through her, then both sink --- */
+/* --- Boot: she stands there, the name comes up through her, then both sink.
+ * Then the words scroll up out of the dark and stay until BOOT_MS. --- */
 static void draw_boot(uint32_t now)
 {
     uint32_t t = now - ui.boot_start;
     vs_gfx_clear(BG);
+    if (t > 6000u) {
+        int y = VS_H - (int)(t - 6000u) / 18;
+        if (y < 34) y = 34;
+        for (const char *p = "YOUR WELL,\0MAGIC MAKER,\0RUNS DEEP AND DARK.\0LOWER ME DOWN TO\0SHE WHO WEEPS,\0LAY ME STILL\0IN MY CRADLE.\0"; *p; p += slen(p) + 1, y += 26)
+            vs_gfx_text_center(VS_W / 2, y, p, INK, 2);
+        return;
+    }
     weeper(VS_W / 2, 2, VS_H, now);
     if (t > 700u) {
         int w = vs_gfx_text_bold_width("IKLwA", 5), rise = t < 1500u ? (int)(1500u - t) / 9 : 0;
@@ -1353,9 +1361,10 @@ static void draw_boot(uint32_t now)
     }
     if (t > 3600u) {                                         /* going under */
         int lv = VS_H - (int)(t - 3600u) / 10;
-        for (int x = 0; x < VS_W; ++x)
-            for (int y = lv + vs_gfx_isin(x * 3 + (int)(t / 9u)) * 6 / 127; y < VS_H; ++y) if (y >= 0) vs_gfx_pixel(x, y, BG);
-        for (int x = 0; x < VS_W; ++x) { int y = lv + vs_gfx_isin(x * 3 + (int)(t / 9u)) * 6 / 127; vs_gfx_rect(x, y, 1, 3, INK); }
+        for (int x = 0; x < VS_W; ++x) {
+            int y = lv + vs_gfx_isin(x * 3 + (int)(t / 9u)) * 6 / 127;
+            vs_gfx_rect(x, y, 1, VS_H * 2, BG); vs_gfx_rect(x, y, 1, 3, INK);
+        }
     }
 }
 

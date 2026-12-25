@@ -2,6 +2,8 @@
 
 ## Unreleased (0.1.0)
 
+- After the boot screen, a few words to She Who Weeps scroll up. They clear after a few seconds, or when you press any key. That
+  press only clears the screen: it no longer also sets a step or starts playing.
 - She Who Weeps talks with CUdGEL's Magic Maker while the two are linked, taking turns. It needs a CUdGEL build that does it too.
 - Steadier with an incoming clock, above all over Bluetooth, where the pulses come in clumps: the steps follow the clock's average
   instead of each pulse, and TEMPO reads it more exactly. While a clock comes in, the LINK page shows how uneven it is.

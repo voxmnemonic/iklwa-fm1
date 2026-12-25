@@ -26,7 +26,7 @@ int main(void)
 {
     int sp;
     vs_engine_init(); vs_ui_init(&(struct vs_ui_hooks){ 0 });
-    ms(6000); tap(VS_B_HOME); clocks(100);
+    ms(14100); tap(VS_B_HOME); clocks(100);
     CHECK(vs_linked() && !her_talk(now) && home_line(now) != 0, "a clock alone, or an older CUdGEL: her own lines");
     cue(0); CHECK(vs_linked() && listening(now) && !strcmp(home_line(now), "..."), "his line: she listens");
     cue(1); CHECK(home_line(now) == talk_lines[0] && she_says(now, &sp) == talk_lines[0], "her cue: her answer, on every page");
