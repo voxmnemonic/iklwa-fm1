@@ -1,5 +1,5 @@
 /* Screenshots for docs/HOW-TO-PLAY.md: drives the panel through each page of
- * a fresh project and writes build/doc_<name>.rgba (240x240).
+ * the EBM stock project and writes build/doc_<name>.rgba (240x240).
  * tools/doc_screens.sh turns them into docs/screens/<name>.png. */
 #include <stdio.h>
 #include <string.h>
@@ -52,8 +52,8 @@ static int f_slot_info(unsigned i, char name[13])
 int main(void)
 {
     vs_engine_init();
-    used[0] = 1; slot[0] = *vs_state();
-    used[1] = 1; slot[1] = *vs_state(); memcpy(slot[1].name, "MY FIRST JAM", 12);
+    vs_engine_load_stock(1); vs_engine_apply_all();
+    used[0] = 1; slot[0] = *vs_state(); memcpy(slot[0].name, "MY FIRST JAM", 12);
     struct vs_ui_hooks h = { f_save, f_slot_save, f_slot_load, f_slot_erase, f_slot_info };
     vs_ui_init(&h);
     in.knob = 600; in.battery = 630;
@@ -63,7 +63,7 @@ int main(void)
     tap(VS_B_PLAY); tick_ms(3000); shot("grid_bass");
     key(black_keys[1]); tick_ms(1200); shot("grid_lead");
     key(black_keys[2]); tick_ms(1200); shot("grid_drone");
-    tap(VS_B_HOME); vs_pattern_select(4); in.buttons = 0; tap(VS_B_SEQ); tick_ms(3500);
+    tap(VS_B_HOME); vs_pattern_select(1); in.buttons = 0; tap(VS_B_SEQ); tick_ms(3500);
     in.keys |= 1u << white_keys[8]; step(); in.enc[0] = -1; step(); key(black_keys[3]); tick_ms(100); shot("step");
     in.keys &= ~(1u << white_keys[8]); step();
     key(black_keys[0]); in.keys |= 1u << white_keys[3]; step(); knob(1, 6); tick_ms(100); shot("lock"); in.keys &= ~(1u << white_keys[3]); step(); tick_ms(1500);
@@ -84,10 +84,10 @@ int main(void)
     tap(VS_B_GLO); tick_ms(700); shot("global"); tap(VS_B_GLO); knob(1, 1); tick_ms(700); shot("link");
     linked = 0; tick_ms(2600); shot("alone"); linked = 1;
     tap(VS_B_GLO); tick_ms(700); shot("song");
-    tap(VS_B_LFO); tick_ms(700); shot("lfo"); tap(VS_B_ARP); knob(0, 1); knob(0, 1); knob(0, 1); tick_ms(700); shot("mixer");
+    tap(VS_B_LFO); for (int i = 0; i < 12; ++i) knob(0, 1); knob(1, 1); knob(2, 40); tick_ms(700); shot("lfo"); knob(2, -40); for (int i = 0; i < 12; ++i) knob(0, -1); tap(VS_B_ARP); knob(0, 1); knob(0, 1); knob(0, 1); tick_ms(700); shot("mixer");
     tap(VS_B_SCL); key(white_keys[2]); tick_ms(900); shot("corrupt"); key(white_keys[2]);
     tap(VS_B_SCL); tap(VS_B_EDIT); key(black_keys[2]); tick_ms(900); shot("keys"); tap(VS_B_EDIT); tap(VS_B_EDIT);
-    tap(VS_B_SAVE); knob(0, 1); tick_ms(700); shot("files");
+    tap(VS_B_SAVE); for (int i = 0; i < 15; ++i) knob(0, 1); tick_ms(1500); shot("files");
     tap(VS_B_SEQ); key(black_keys[1]);
     in.keys |= 1u << black_keys[8]; hold_for(900); shot("bloom"); in.keys = 0; step(); tick_ms(1200);
     in.keys |= 1u << black_keys[9]; hold_for(900); hold_for(300); shot("entomb"); in.keys = 0; step(); tick_ms(1200);

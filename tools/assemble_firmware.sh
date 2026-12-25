@@ -3,12 +3,14 @@
 # engine, UI and device glue of this firmware dropped in.
 #
 #   tools/assemble_firmware.sh [output-dir]
+#   tools/assemble_firmware.sh --sources output-dir    only our sources, into a tree made before
 #
 # Then build that tree with M-VAVE's documented toolchain (Windows, JieLi
 # 2.5.3): sdk/Build.ps1 -FirmwareOnly -Toolchain C:\JL\pi32
-# or in CI with the community workflow (see README.md).
+# or let CI do it (docs/BUILDING.md).
 set -eu
 HERE=$(cd "$(dirname "$0")/.." && pwd)
+ONLY=; if [ "${1:-}" = --sources ]; then ONLY=1; shift; fi
 OUT=${1:-"$HERE/build/fm1-synth"}
 FM1_OPEN_URL=https://github.com/m-vave/fm1_open.git
 FM1_OPEN_COMMIT=b108106635303cba1303393f4bb7e387c41e5ded   # V14 as of 2026-12-21
@@ -16,26 +18,29 @@ FM1_OPEN_COMMIT=b108106635303cba1303393f4bb7e387c41e5ded   # V14 as of 2026-12-2
 PY=${PYTHON:-$(command -v python3 || command -v python)}
 GIT_CLONE_FLAGS="-c core.autocrlf=false"
 
+# 1. Our own sources: engine and UI (shared with the host tests and the browser
+# build), and the device glue, which replaces the stock screen
+sources() {
+  mkdir -p "$OUT/app/velvet"
+  cp "$HERE"/engine/vs_engine.c "$HERE"/engine/vs_engine.h "$HERE"/ui/vs_gfx.c "$HERE"/ui/vs_gfx.h "$HERE"/ui/vs_ui.h \
+     "$HERE"/ui/vs_draw.h "$HERE"/firmware/vs_midi.h "$OUT/app/velvet/"
+  # The panel UI runs only in the control loop, so it is compiled inside
+  # app/screen.c, the unit Build.ps1 builds with -Oz (size) instead of -O2.
+  # A non-.c name keeps Build.ps1 from also compiling it on its own.
+  sed 's|#include "../engine/vs_engine.h"|#include "vs_engine.h"|' "$HERE/ui/vs_ui.c" > "$OUT/app/velvet/vs_ui_unit.h"
+  { cat "$HERE/firmware/screen.c"
+    printf '\n/* Panel UI, compiled here for -Oz (see assemble_firmware.sh) */\n#include "velvet/vs_ui_unit.h"\n'; } > "$OUT/app/screen.c"
+}
+if [ -n "$ONLY" ]; then sources; exit; fi
+
 rm -rf "$OUT"
 git $GIT_CLONE_FLAGS clone --quiet "$FM1_OPEN_URL" "$OUT"
 git -C "$OUT" checkout --quiet "$FM1_OPEN_COMMIT"
 
-# 1. Engine + UI sources (shared with the host tests and the browser preview)
-mkdir -p "$OUT/app/velvet"
-cp "$HERE"/engine/vs_engine.c "$HERE"/engine/vs_engine.h "$HERE"/engine/vs_tables.h "$OUT/app/velvet/"
-cp "$HERE"/ui/vs_gfx.c "$HERE"/ui/vs_gfx.h "$HERE"/ui/vs_ui.h "$HERE"/ui/vs_draw.h "$OUT/app/velvet/"
-cp "$HERE"/firmware/vs_midi.h "$OUT/app/velvet/"
-# The panel UI runs only in the control loop, so it is compiled inside
-# app/screen.c, the unit Build.ps1 builds with -Oz (size) instead of -O2.
-# A non-.c name keeps Build.ps1 from also compiling it on its own.
-cp "$HERE"/ui/vs_ui.c "$OUT/app/velvet/vs_ui_unit.h"
-sed -i 's|#include "../engine/vs_engine.h"|#include "vs_engine.h"|' "$OUT/app/velvet/vs_ui_unit.h"
+sources
 
-# 2. Device glue replaces the stock screen (keeps its -fno-lto entry-unit flags)
-cp "$HERE/firmware/screen.c" "$OUT/app/screen.c"
-printf '\n/* Panel UI, compiled here for -Oz (see assemble_firmware.sh) */\n#include "velvet/vs_ui_unit.h"\n' >> "$OUT/app/screen.c"
-
-# 3. Audio: render the synth instead of the stock instrument
+# 2. The stock files that need a change
+# Audio: render the synth instead of the stock instrument
 "$PY" - "$OUT" "$HERE/VERSION" <<'PY'
 import sys, pathlib
 root = pathlib.Path(sys.argv[1])
@@ -115,7 +120,7 @@ print(f"version {ver}: {release}, update identity {product}")
 print("patched audio.c, midi_router.c, version.h")
 PY
 
-# 4. The stock DX7 factory bank (128 voices, ~10 KB of flash and a 16 KB RAM
+# 3. The stock DX7 factory bank (128 voices, ~10 KB of flash and a 16 KB RAM
 # copy) is never played, since the synth renders the audio. Keep one
 # voice, served for every program, to make room.
 "$PY" - "$OUT" <<'PY'

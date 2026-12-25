@@ -38,6 +38,13 @@ int main(void)
     vs_duck_hit(1, 127); run(1, 0.125); CHECK(env[0] > full * 0.6, "FROM KICK ignores the snare");
     fresh(); s->punch[0][2] = 1u << 4;                                                  /* ENTOMB on step 5 */
     vs_transport(1); run(4.5, 1); CHECK(vs_perf_now() == VS_PERF_ENTOMB, "the lane plays its move"); run(1, 1); CHECK(vs_perf_now() == 0, "for its step");
+    /* a held drone keeps its own locks while BASS locks step after step */
+    fresh(); vs_param_set(2, VS_CUT, 40); vs_param_set(2, VS_X2, 0); vs_param_set(0, VS_LEVEL, 0); s->pattern[0].length[2] = 64;
+    s->pattern[0].steps[2][0] = VS_STEP_ON; s->pattern[0].ext[2][0] = VS_LEN_HOLD; vs_lock_set(0, 0, 2, VS_LEVEL, 60);
+    for (unsigned i = 1; i < 15; ++i) { s->pattern[0].steps[0][i] = VS_STEP_ON; vs_lock_set(0, i, 0, VS_CUT, (int)(20 + i)); }
+    vs_engine_apply_all(); vs_locks_prepare(); vs_transport(1);
+    for (int i = 0; i < 2; ++i) { double lo = 1; for (int k = 0; k < 14; ++k) { vs_locks_prepare(); run(0.5, 0.5); if (i && env[0] < lo) lo = env[0]; }
+        if (i) { printf("a locked drone under BASS's locks: %.3f at least\n", lo); CHECK(lo > 0.01, "another track's locks took over a held note"); } }
     if (fails) return 1;
     puts("sequencer: all checks passed"); return 0;
 }

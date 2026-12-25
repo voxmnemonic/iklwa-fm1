@@ -3,20 +3,26 @@
 ## Layout
 
 ```
-engine/     vs_engine.[ch]   sound and sequencer (fixed-point C); vs_tables.h from tools/gen_tables.py
+engine/     vs_engine.[ch]   sound, sequencer, stock projects and built-in sounds (fixed-point C)
 ui/         vs_ui.[ch]       panel logic; vs_draw.h every screen; vs_gfx.[ch] framebuffer, font, palette
 firmware/   screen.c         FM-1 glue: flash storage, LCD, LEDs; vs_midi.h is MIDI in
 host/                        tests that run on a PC
 web/                         the browser build; two-box/ plays it with CUdGEL
-tools/      assemble_firmware.sh, run_tests.sh, doc_screens.sh, gen_tables.py
+tools/      assemble_firmware.sh, run_tests.sh, doc_screens.sh, and the checks they and CI run
 ```
 
 ## Tests
 
-`tools/run_tests.sh` (Linux, gcc and clang, about a minute; downloads fm1_open on the first run) runs every host check: the
-demo patterns, the TANK, the voices, the bends, the built-in sounds, HOME's knobs, the sequencer, the clock, every screen,
-saves and MIDI, under ASan/UBSan, then a type-check of the
-assembled device tree. `tools/doc_screens.sh` (needs Python's Pillow) makes the guide's pictures.
+`tools/run_tests.sh` (Linux, gcc and clang, under a minute; downloads fm1_open on the first run) runs every host check side by
+side: the stock projects, the TANK, the voices, the bends, the built-in sounds, HOME's knobs, the sequencer, the clock, every
+screen, saves and MIDI, under ASan/UBSan, and a type-check of the assembled device tree. `tools/run_tests.sh seq clock` runs only
+those two. Each one's output is in `build/logs/`.
+
+**The sound is pinned.** `host/golden_test.c` holds a checksum of each stock project and of each track's built-in sounds. If one
+changes, the sound changed. Put the new sum in only when that was the point.
+
+`tools/doc_screens.sh` (needs Python's Pillow) makes the guide's pictures with the firmware's own drawing code. It writes the ones
+the docs show to `docs/screens/` and the rest to `build/`.
 
 ## Firmware
 
@@ -28,7 +34,8 @@ SHA-256, and builds M-VAVE's [fm1_open](https://github.com/M-VAVE/fm1_open) at a
 | Pull request | The tests and a full build. Nothing is published |
 | *Actions > Build firmware > Run workflow*, on any branch | The same, and `IKLwA-FM1.fwsc` goes to the `iklwa-preview` branch |
 
-The build's summary shows the flash and heap left. There is no release job yet.
+The build's summary shows the flash and heap left. The build fails if the image is too big, the heap too small, or anything the
+audio interrupt uses is not in RAM (`tools/check_audio_ram.py`). There is no release job yet.
 
 By hand, on Windows with that toolchain:
 
@@ -42,7 +49,8 @@ cd build/fm1-synth
 ## Limits
 
 - **Flash:** the image must stay under 453,921 bytes.
-- **RAM:** boot needs about 117 KB of free heap. The TANK's `TK_SIZE` is the first thing to shrink.
+- **RAM:** boot needs about 117 KB of free heap. The TANK's `TK_SIZE` is the first thing to shrink. The
+  screen is one bit a pixel (`ui/vs_gfx.h`), 7,200 bytes.
 - Integers only in the audio path: a float in the audio interrupt freezes the device.
 - `vs_render` and everything it calls or reads stays in RAM (`VS_AUDIO_CODE`, `VS_AUDIO_DATA`), because it keeps running while
   flash is being written.

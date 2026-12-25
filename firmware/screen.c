@@ -20,10 +20,10 @@
 #include "velvet/vs_gfx.h"
 
 /* ---------------- Flash storage ----------------
- * CUdGEL has no use for the stock sample bank, so its first sectors
- * hold two save slots. Uploading samples with the M-VAVE workbench while this
- * firmware is installed overwrites them (the CRC then rejects the slot and the
- * default kit loads). */
+ * The stock sample bank is never played here, so the saves go in its first
+ * sectors: two working copies, the project slots, then the sounds. Uploading
+ * samples with the M-VAVE workbench overwrites them (the CRC then rejects the
+ * save, and the first stock project loads). */
 #define VS_FLASH_BASE   ((uint32_t)GROOVE_SAMPLE_OFFSET)
 #define VS_SLOT_SECTORS 3u
 #define VS_SLOT_BYTES   (VS_SLOT_SECTORS * FM1_FLASH_SECTOR_BYTES)
@@ -47,9 +47,7 @@ _Static_assert(GROOVE_SAMPLE_OFFSET + ((2u + VS_SLOTS) * 3u + VS_TRACKS * VS_SLO
 struct vs_header { uint32_t magic, version, sequence, size, crc; };
 _Static_assert(sizeof(struct vs_header) + sizeof(struct vs_state) <= VS_SLOT_BYTES, "save slot too small");
 
-/* The save/load copy */
-#define save_buffer (*(struct vs_state *)vs_scratch)
-_Static_assert(sizeof(struct vs_state) <= VS_SCRATCH_BYTES, "save copy exceeds scratch");
+static struct vs_state save_buffer;           /* the save/load copy */
 static uint32_t save_sequence;
 
 /* How much of a save this version and size hold, or 0 for none we know */
@@ -227,16 +225,12 @@ static void band_fill(uint16_t *buf, unsigned band)
         vs_gfx_row_rgb565((int)(band * BAND_ROWS + r), &buf[r * FM1_SCREEN_WIDTH]);
 }
 
-/* A hash of what a band will look like: its pixels plus the row effects
- * that touch it (invert, shake, flicker everywhere; the roll bar nearby). */
+/* A hash of what a band will look like: its pixels, swapped or shaken */
 static uint32_t band_hash(unsigned band)
 {
-    const struct vs_crt *c = &vs_crt_state;
-    int y0 = (int)(band * BAND_ROWS), y1 = y0 + (int)BAND_ROWS;
-    uint32_t h = 2166136261u ^ (uint32_t)c->invert ^ (uint32_t)c->flicker << 1 ^ (uint32_t)(c->shake + 8) << 4;
-    if (c->roll_y + 10 > y0 && c->roll_y - 10 < y1) h ^= (uint32_t)(c->roll_y + 64) << 12;
-    const uint32_t *p = (const uint32_t *)&vs_fb[band * BAND_ROWS * VS_W];
-    for (unsigned i = 0; i < BAND_ROWS * VS_W / 4; ++i) h = (h ^ p[i]) * 16777619u;
+    uint32_t h = 2166136261u ^ (uint32_t)vs_crt_state.invert ^ (uint32_t)(vs_crt_state.shake + 8) << 4;
+    const uint32_t *p = (const uint32_t *)&vs_fb[band * BAND_ROWS * VS_STRIDE];
+    for (unsigned i = 0; i < BAND_ROWS * VS_STRIDE / 4; ++i) h = (h ^ p[i]) * 16777619u;
     return h;
 }
 

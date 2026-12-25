@@ -5,8 +5,8 @@
  * Red on black. Its own flourishes: notes sit in the grid at their pitch, the
  * lane under it shows what CUdGEL's KICK takes away, the TANK is a vessel
  * that fills with the tail, and her eyes open on every kick. */
-#define BG    C_RED     /* black here: vs_gfx.c holds the palette */
-#define INK   C_BLACK   /* and red */
+#define BG    C_BG      /* black */
+#define INK   C_INK     /* red */
 
 /* --- basics --- */
 static void dotted(int x, int y, int w)
@@ -230,10 +230,10 @@ static void bottom(uint32_t now, const char *hint)
  * wrap > 0: her line breaks become spaces and the text wraps at that many
  * characters, left-aligned at x (a flourish under a page); wrap == 0: her
  * own line breaks, centered. */
-static void mm_words(int x, int y, int lh, int max_lines, int wrap, uint8_t c, uint32_t now)
+static void her_words(int x, int y, int lh, int max_lines, int wrap, uint8_t c, uint32_t now)
 {
     int speaking;
-    const char *say = usher_say(now, &speaking);
+    const char *say = she_says(now, &speaking);
     static const char *shown; static uint32_t shown_at;
     if (say != shown) { shown = say; shown_at = now; }
     int reveal = (int)((now - shown_at) / 40u);
@@ -424,9 +424,8 @@ static void held_cell(int x, int y, int t, int note, int shape, int wrapped, int
         stack_lines(x0, y, lw, note, shape);
     } else { vs_gfx_rect(x0, y, w, 34, INK); vs_gfx_rect(x0, y + 27 - note * 22 / 15, lw, 2, BG); }
 }
-static int covered(const struct vs_pattern *p, int t, int st, int len)   /* an earlier note is still held here */
+static int covered(const struct vs_pattern *p, int t, int st)   /* an earlier note is still held here */
 {
-    (void)len;
     for (int k = 1; k <= st; ++k)
         if (p->steps[t][st - k] & VS_STEP_ON) { int l = p->ext[t][st - k] & 31; return l == 31 || k <= l; }
     return 0;
@@ -478,7 +477,7 @@ static void draw_seq(uint32_t now)
         if ((i & 3) == 0) { sint(n, st + 1, 1); vs_gfx_text(x, y + ch + 8, n, INK, 1); }
         if (st >= len) { vs_gfx_rect(x + cw / 2 - 2, y + ch / 2 - 2, 4, 4, INK); continue; }
         uint8_t v = p->steps[t][st];
-        if (!(v & VS_STEP_ON) && covered(p, t, st, len)) goto marks;
+        if (!(v & VS_STEP_ON) && covered(p, t, st)) goto marks;
         if (v & VS_STEP_ON) {
             int l = (p->ext[t][st] & 31) + 1, note = v >> 4;
             if (l > 31) l = VS_MAX_STEPS;
@@ -500,7 +499,7 @@ static void draw_seq(uint32_t now)
     marks:
         if (t != VS_DRONE_T && (p->ext[t][st] >> 5)) {                                              /* a bend: which way, and how far */
             const int bl = vs_bend_level(p->ext[t][st]) * 4;
-            thick(x + 5, y + 16 + bl / 2, x + 20, y + 16 - bl / 2, (v & VS_STEP_ON) || covered(p, t, st, len) ? BG : INK);
+            thick(x + 5, y + 16 + bl / 2, x + 20, y + 16 - bl / 2, (v & VS_STEP_ON) || covered(p, t, st) ? BG : INK);
         }
         if (vs_running() && (int)pos == st) vs_gfx_rect(x + cw / 2 - 6, y + ch + 3, 13, 3, INK);   /* playhead */
         if (ui.hold_key >= 0 && ui.hold_track == t && ui.hold_step == st) {                       /* the held step */
@@ -508,7 +507,7 @@ static void draw_seq(uint32_t now)
         }
     }
     if (vs_running()) { vs_gfx_text(4, 191, "KICK", INK, 1); duck_lane(34, 185, 200); }
-    else mm_words(6, 187, 10, 2, 37, INK, now);              /* she speaks when it is quiet */
+    else her_words(6, 187, 10, 2, 37, INK, now);              /* she speaks when it is quiet */
     /* which 16 of the 64 */
     for (int pg = 0; pg < 4; ++pg) {
         int x = 6 + pg * 58, used = len - pg * 16;
@@ -558,13 +557,12 @@ static void draw_punch(uint32_t now)
 
 /* The footer when there is nothing to tell: She Who Weeps's line,
  * crawling past like a ticker. */
-static void bottom_mm(uint32_t now, int hint_k)
+static void bottom_her(uint32_t now)
 {
-    (void)hint_k;
     if (ui.live || ui.keys || ((int32_t)(ui.notice_until - now) > 0 && ui.notice[0])) { const char *h = knob_help(); bottom(now, h ? h : ui.keys ? "REC + PLAY: RECORD  LFO: ACCENT" : ""); return; }
     if (knob_help()) { bottom(now, knob_help()); return; }
     int speaking;
-    const char *say = usher_say(now, &speaking);
+    const char *say = she_says(now, &speaking);
     char line[80]; int n = 0;
     for (const char *p = say; *p && n < 78; ++p) line[n++] = *p == '\n' ? ' ' : *p;
     line[n] = 0;
@@ -630,7 +628,7 @@ static void category(const char *head, const char *group, int gi, int gn, const 
         bold_right(VS_W - 4, y + (sc == 3 ? 0 : 2), r[k].value, fg, sc);
         bar(20, y + 27, VS_W - 24, 6, r[k].v, r[k].max, fg);
     }
-    bottom_mm(now, 0);
+    bottom_her(now);
 }
 
 /* --- the pages with a picture across them: the effects and LINK --- */
@@ -654,7 +652,7 @@ static void picture_page(const char *head, const char *group, int gi, int gn, co
         int w = VS_W - 24, f = r[k].max > 0 ? r[k].v * w / r[k].max : 0;
         vs_gfx_hline(20, y + 21, w, c); vs_gfx_rect(20, y + 20, f > w ? w : f, 3, c);
     }
-    if (foot) bottom(now, foot); else bottom_mm(now, 0);
+    if (foot) bottom(now, foot); else bottom_her(now);
 }
 /* LEAD's TABLE and SCAN pages: the table's eight waves on the left, the first
  * at the bottom, and 16 steps on the right, each as high as the place in the
@@ -670,7 +668,7 @@ static void table_wave(int pos, int h, int heavy)
         ly = y;
     }
 }
-static void draw_table(uint32_t now)
+static void draw_table(void)
 {
     const struct vs_state *s = vs_state();
     const uint8_t *st = s->pattern[s->current].steps[VS_LEAD_T];
@@ -688,7 +686,6 @@ static void draw_table(uint32_t now)
         } else vs_gfx_rect(x + 1, y - 1, 5, 1, INK);
         if (ui.hold_key >= 0 && ui.hold_step == k) vs_gfx_frame(x - 2, y - 5, 11, 10, INK);
     }
-    (void)now;
 }
 static void draw_sound(uint32_t now)
 {
@@ -711,7 +708,7 @@ static void draw_sound(uint32_t now)
     if (ui.track == VS_LEAD_T && ui.sound_page < 2) {
         const char *h = knob_help();
         picture_page(head, group, ui.sound_page, N_SOUND, r, ui.hold_key >= 0 && !ui.sound_page ? "K3: THIS STEP'S OWN PLACE" : h ? h : "HOLD A STEP: SET ITS OWN PLACE", now);
-        draw_table(now);
+        draw_table();
         return;
     }
     category(head, group, ui.sound_page, N_SOUND, r, ui.sound_page < 3 ? page_icon[ui.track][ui.sound_page] : rest_icon[ui.sound_page - 3], now);
@@ -754,7 +751,7 @@ static void draw_fx(uint32_t now)
     }
     static const char *const foot[N_FX] = { "FX/OCT: NEXT GROUP", "BLACK 9 BLOOM  10 ENTOMB  11 DROWN", "CLEAN - GRIT - FOLD - RUST", 0, 0 };
     const char *f = foot[ui.fx_page];
-    if (ui.fx_page == 3) f = vs_linked() ? "THE KICK COMES FROM CUdGEL" : "AUTO: EVERY BEAT UNTIL CUdGEL IS HEARD";
+    if (ui.fx_page == 3) f = vs_linked() ? "THE KICK COMES FROM CUdGEL" : s->mparam[VS_M_DKFROM] < 24 ? "ALONE: EVERY BEAT DUCKS" : "WAITS FOR THAT DRUM, OVER MIDI";
     if (knob_help()) f = knob_help();
     picture_page("FX", fx_pages[ui.fx_page], ui.fx_page, N_FX, r, f, now);
     const uint8_t *mp = s->mparam;
@@ -848,9 +845,8 @@ static void glitch_rows(int y0, int y1, int n, int amp)   /* slice and shove a f
         int y = y0 + (int)(vs_gfx_rand() % (unsigned)(y1 - y0)), h = 1 + (int)(vs_gfx_rand() % 4u);
         int dx = (int)(vs_gfx_rand() % (unsigned)(2 * amp + 1)) - amp;
         for (int r = y; r < y + h && r < y1; ++r) {
-            uint8_t *row = &vs_fb[r * VS_W], tmp[VS_W];
-            for (int x = 0; x < VS_W; ++x) { int sx = x - dx; tmp[x] = row[sx < 0 ? 0 : (sx >= VS_W ? VS_W - 1 : sx)]; }
-            for (int x = 0; x < VS_W; ++x) row[x] = tmp[x];
+            /* in place, from the side it moves towards */
+            for (int i = 0; i < VS_W; ++i) { const int x = dx > 0 ? VS_W - 1 - i : i, sx = x - dx; vs_gfx_pixel(x, r, (uint8_t)vs_gfx_get(sx < 0 ? 0 : sx >= VS_W ? VS_W - 1 : sx, r)); }
         }
     }
 }
@@ -868,8 +864,8 @@ static void draw_corrupt(uint32_t now)
     banner_eyes(190, 20, 56, fresh, now);                    /* her eyes, shut to it */
     glitch_rows(18, 56, 1 + fresh / 100, 3 + fresh / 60);
     /* the track and how far gone it is */
-    int rot = 0, on = 0;
-    for (int i = 0; i < len; ++i) { on += st[i] & VS_STEP_ON; if (live && st[i] != ui.cr_undo[i]) ++rot; }
+    int rot = 0;
+    for (int i = 0; i < len; ++i) if (live && st[i] != ui.cr_undo[i]) ++rot;
     char b[40], n[4];
     sint(n, ui.track + 1, 1); scopy(b, n, sizeof b); scat(b, " ", sizeof b); scat(b, vs_track_name((unsigned)ui.track), sizeof b);
     vs_gfx_text_bold(4, ui.track == VS_DRONE_T ? 64 : 60, b, INK, ui.track == VS_DRONE_T ? 2 : 3);
@@ -921,7 +917,6 @@ static void draw_corrupt(uint32_t now)
     static const char *const what[7] = { "ALL: A BIT OF EVERYTHING", "DRIFT: HITS SLIDE A STEP", "SLIP: NOTES SLIP UP/DOWN",
         "STUTTER: HITS ROLL 2-4X", "ERASE: HITS VANISH", "SPAWN: NEW HITS GROW", "ACCENT: ACCENTS FLIP" };
     bottom(now, what[ui.cr_mode % 7]);
-    (void)on;
 }
 
 /* --- KEYS (a tap of EDIT): the white keys play the track in key and scale --- */
@@ -1008,7 +1003,7 @@ static void draw_mixer(uint32_t now)
         if (left > 0) vs_gfx_rect(76, y + 8, left, 13, c);
         for (int x = left; x < f; ++x) for (int q = 0; q < 13; ++q) if ((x + q) & 1) vs_gfx_pixel(76 + x, y + 8 + q, c);
     }
-    bottom_mm(now, 0);
+    bottom_her(now);
 }
 
 /* --- LFO (a tap of LFO): the track's two LFOs, one at a time --- */
@@ -1078,7 +1073,7 @@ static void draw_files(uint32_t now)
     bottom(now, "K1 SLOT  K3 MOVE  K4 LETTER  OCT LIST");
 }
 
-/* --- SONG (GLO twice) --- */
+/* --- SONG (GLO three times) --- */
 static void draw_song(uint32_t now)
 {
     struct vs_state *s = vs_state();
@@ -1133,7 +1128,7 @@ static const char *home_line(uint32_t now)
     if (ui.loaded_at && now - ui.loaded_at < 4000u) return "IT REMEMBERS YOU.";
     if (vs_state()->current == 12) return "NOT THIS ONE.";
     if (vs_state()->mparam[VS_M_TEMPO] == 66) return "THE ROOM HAS CHANGED.";
-    return usher_lines[(now / 4500u * 7u) % (unsigned)N_LINES];
+    return her_lines[(now / 4500u * 7u) % (unsigned)N_LINES];
 }
 
 /* Her line, on one row. While flip < 260 the letters spin before they
@@ -1168,7 +1163,7 @@ static void her_face(int cx, int hy, uint32_t now)
     }
     if (ui.possessed) vs_gfx_rect(cx - 4, hy + 15, 9, 11, INK); else vs_gfx_rect(cx - 3, hy + 19, 7, 2, INK);
 }
-/* Her other faces, as CUdGEL's Magic Maker has his */
+/* Her other faces, as CUdGEL's character has his */
 static void other_face(int form, int cx, int hy, uint32_t now)
 {
     if (form == 0) {                                          /* the scream: lit from inside, all hollows */
@@ -1232,7 +1227,7 @@ static void perf_overlay(uint32_t now)
         int depth = (int)(now - since) / 25; if (depth > 34) depth = 34;
         for (int x = 0; x < VS_W; ++x) {
             int d = depth / 2 + (vs_gfx_isin(x * 5 + (int)(now / 20u)) * 9 + vs_gfx_isin(x * 17) * 6) * depth / 4300 + (int)(vs_gfx_rand() % 4u);
-            if (d > 0) for (int y = 222; y > 18 + d; --y) vs_fb[y * VS_W + x] = vs_fb[(y - d) * VS_W + x];
+            if (d > 0) for (int y = 222; y > 18 + d; --y) vs_gfx_pixel(x, y, (uint8_t)vs_gfx_get(x, y - d));
         }
     }
     if (water > 2) {
@@ -1276,7 +1271,7 @@ static void draw_home(uint32_t now)
 {
     const uint8_t *mp = vs_state()->mparam;
     const int cx = VS_W / 2, hy = weeper(cx, 6, FLOOR, now);
-    /* how hard the TANK is pushed, on its FX pages. She takes it as he takes BLuDGEON:
+    /* how hard the TANK is pushed, on its FX pages. It shows:
      * static in her face, the screen tearing, her other faces breaking through. */
     const int sink = mp[VS_M_SINK] - 64, over = mp[VS_M_REGEN] - 112, drive = mp[VS_M_NODE] < 32 ? 0 : mp[VS_M_TDRIVE] - 32;   /* 112: 100% */
     const int rage = (drive > 0 ? drive : 0) + (over > 0 ? over * 8 : 0) + 2 * (sink < 0 ? -sink : sink);
@@ -1302,7 +1297,7 @@ static void draw_home(uint32_t now)
         glitch_rows(0, FLOOR, 4 + edge / 20, 10 + edge / 6);
         for (int k = 0; k < 1 + edge / 70; ++k) {
             const int bx = (int)(vs_gfx_rand() % 200u), by = (int)(vs_gfx_rand() % 136u), bw = 12 + (int)(vs_gfx_rand() % 28u), bh = 2 + (int)(vs_gfx_rand() % 10u);
-            for (int y = by; y < by + bh; ++y) for (int x = bx; x < bx + bw; ++x) { uint8_t *q = &vs_fb[y * VS_W + x]; *q = *q == INK ? BG : INK; }
+            for (int y = by; y < by + bh; ++y) for (int x = bx; x < bx + bw; ++x) vs_gfx_pixel(x, y, !vs_gfx_get(x, y));
         }
     }
     vs_crt_state.shake = vs_duck_view() > 220u || rage > 300 ? (int)(vs_gfx_rand() % 3u) - 1 : 0;
@@ -1360,8 +1355,6 @@ void vs_ui_draw(uint32_t now)
 {
     ++ui.frame;
     if (ui.boot_start == 0xffffffffu) ui.boot_start = now;
-    vs_crt_state.roll_y = -100;
-    vs_crt_state.flicker = 0;
     vs_crt_state.invert = (int32_t)(ui.seam_until - now) > 0 && ((now / 90u) % 3u) != 0;
     vs_crt_state.shake = 0;
     int run = vs_running();
@@ -1372,18 +1365,18 @@ void vs_ui_draw(uint32_t now)
     hits_update(now);
     if (ui.view == VIEW_BOOT) { draw_boot(now); return; }
     /* a knob turning on HOME: every other frame is the shapes and knobs alone, so they follow the hand */
-    if (ui.view == VIEW_USHER && (ui.frame & 1u) && now - ui.knob_at < 400u) { home_knobs(now); return; }
+    if (ui.view == VIEW_HOME && (ui.frame & 1u) && now - ui.knob_at < 400u) { home_knobs(now); return; }
     vs_gfx_clear(BG);
     switch (ui.view) {
     case VIEW_SEQ: draw_seq(now); break;
     case VIEW_SOUND: draw_sound(now); break;
     case VIEW_FX: draw_fx(now); break;
     case VIEW_FILE: draw_files(now); break;
-    case VIEW_BASS: draw_corrupt(now); break;
+    case VIEW_CORRUPT: draw_corrupt(now); break;
     case VIEW_MIX: draw_mixer(now); break;
     case VIEW_LFO: draw_lfo(now); break;
     case VIEW_SONG: draw_song(now); break;
-    case VIEW_USHER: draw_home(now); break;
+    case VIEW_HOME: draw_home(now); break;
     case VIEW_KEY: draw_key(now); break;
     case VIEW_LINK: draw_link(now); break;
     case VIEW_PUNCH: draw_punch(now); break;

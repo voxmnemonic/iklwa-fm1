@@ -2,6 +2,13 @@
 
 ## Unreleased (0.1.0)
 
+- Three new stock projects that need no drum machine: FUNERAL TOLL (doom), BODY COUNT (heavy EBM) and NO LIGHT (dark ambient), each
+  with its patterns and a song. They are in project slots 14 to 16 until you save over them. They replace the old demo.
+- 18 new built-in sounds, six a track. GROWL, on BASS, is the one to hold down.
+- Fixed: a long held note could drop out when later steps with locks played.
+- Fixed: turning TEMPO made the LFOs jump. They now carry on from where they are.
+- Fixed: loading a project or starting a new one kept the old one's solo, CORRUPT undo and place in the song.
+- The DUCK page's bottom line says when nothing will duck because the drum it waits for only comes over MIDI.
 - The synth has its name: IKLwA. It is on the boot and LINK screens and the firmware file. Your saves still load.
 - First build: BASS, LEAD, DRONE, chorus, the TANK, ducking, and the link from CUdGEL.
 - The TANK is cleaner: bright sounds no longer leave harsh, off-key tones in the tail, and quiet tails are smoother.

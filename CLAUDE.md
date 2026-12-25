@@ -7,6 +7,8 @@ Read docs/BUILDING.md first. The name is spelled **IKLwA**, small w; it is on th
 - What arrives over the link is listed in docs/HOW-TO-PLAY.md (MIDI); firmware/vs_midi.h takes it. CUdGEL sends it, so do
   not change it on this side alone.
 - Integers only in the audio path; audio code and its tables stay in RAM. Run tools/run_tests.sh for every change.
+- host/golden_test.c pins the sound of the stock projects and built-in sounds, which Vox approved by ear. Change a sum only when
+  the sound was meant to change.
 - Real compiler: CI only. Quote its flash and heap numbers.
 - `main` is the synth. Branch from it, one change per pull request, with a player-facing line in CHANGELOG.md.
 - Screen or control changed: update docs/HOW-TO-PLAY.md and run tools/doc_screens.sh.
