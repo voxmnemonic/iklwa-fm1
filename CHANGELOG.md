@@ -2,6 +2,10 @@
 
 ## Unreleased (0.1.0)
 
+- Every pattern has its own sound: all three tracks, their LFOs and bend settings, the mixer and the effects. Everything changes at
+  once on the pattern's first step. Tempo, swing, key and scale stay with the project. Your projects still load and sound the same:
+  each pattern starts with the project's sound. An older build can't load projects saved from this one on.
+- The FM-1 no longer takes sample uploads from the M-VAVE workbench. IKLwA never played them, and one would have erased your saves.
 - She Who Weeps talks with CUdGEL's Magic Maker while the two are linked, taking turns. It needs a CUdGEL build that does it too.
 - Steadier with an incoming clock, above all over Bluetooth, where the pulses come in clumps: the steps follow the clock's average
   instead of each pulse, and TEMPO reads it more exactly. While a clock comes in, the LINK page shows how uneven it is.

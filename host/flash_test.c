@@ -143,6 +143,20 @@ int main(void)
         CHECK(st->bend[0][0] == 12 && st->bend[1][1] == 28, "and the bends start as shipped");
         vs_engine_load_stock(0); vs_engine_apply_all();
     }
+    {   /* every pattern's sound is saved; a version 2 project had one, and every pattern gets it */
+        vs_engine_new_project(); vs_engine_apply_all();
+        vs_param_set(0, VS_CUT, 21); st->kit[5].param[0][VS_CUT] = 55; st->kit[5].fx[VS_M_REGEN] = 7; st->kit[15].bend[2][0] = 9;
+        CHECK(project_save(6) == 0, "save with two sounds"); vs_engine_new_project(); vs_engine_apply_all();
+        CHECK(project_load(6) == 0 && st->param[0][VS_CUT] == 21 && st->kit[5].param[0][VS_CUT] == 55 && st->kit[5].fx[VS_M_REGEN] == 7 && st->kit[15].bend[2][0] == 9, "each pattern's sound comes back");
+        uint8_t *rec = part + VS_PROJ_BASE + 6u * VS_SLOT_BYTES; struct vs_header h2;
+        memcpy(&h2, rec, sizeof h2); h2.version = 2; h2.size = offsetof(struct vs_state, kit);
+        h2.crc = vs_crc32(rec + sizeof h2, h2.size); memcpy(rec, &h2, sizeof h2);
+        memset(rec + sizeof h2 + h2.size, 0xff, sizeof(struct vs_state) - h2.size);
+        CHECK(h2.size == 7621, "a version 2 save is as long as it was");
+        CHECK(project_info(6, nm) == 1 && project_load(6) == 0, "a version 2 project loads");
+        for (unsigned q = 0; q < VS_PATTERNS; ++q) CHECK(st->kit[q].param[0][VS_CUT] == 21 && st->kit[q].bend[1][0] == 12 && !memcmp(st->kit[q].fx, st->mparam, VS_NFX), "every pattern has its sound");
+        vs_engine_load_stock(0); vs_engine_apply_all();
+    }
     {   /* the tracks' own sounds: last slot of the last track too, a cut save, and nothing else touched */
         struct vs_sound a = { .name = "MY OWN BASS " }, b; static uint8_t before[sizeof part];
         vs_param_set(0, VS_CUT, 17); vs_sound_get(0, &a);

@@ -7,6 +7,7 @@ When it starts, press any key to skip the boot screen, then press **PLAY**. The 
 [stock projects](#the-stock-projects).
 
 **On this page:** [the controls](#the-controls) · [the stock projects](#the-stock-projects) · [the grid](#the-grid-seq) ·
+[a sound for every pattern](#a-sound-for-every-pattern) ·
 [the tracks](#the-tracks-env) · [pitch bends](#pitch-bends) · [effects](#effects-fx) · [global and song](#global-link-and-song-glo) ·
 [LFOs](#lfos-tap-lfo) · [mixer](#mixer-tap-arp) · [playing live](#playing-live) · [corrupt](#corrupt-tap-scl) ·
 [saving and sounds](#saving-save) · [home](#home-home) · [with a drum machine](#with-a-drum-machine) · [MIDI](#midi)
@@ -62,8 +63,22 @@ The knobs shape the track from here: **K1** drive, **K2** cutoff, **K3** decay (
 - **Mute:** hold EDIT and tap the track's black key.
 - **Solo:** hold ARP and tap it. Tap others to add them. When none are left, the earlier mutes come back.
 - **Clear the track:** hold EDIT and press OCT- twice. **The whole pattern:** hold EDIT and press SEQ twice.
-- **Copy the pattern to the next slot:** EDIT + OCT+.
+- **Copy the pattern to the next slot,** sound and all: EDIT + OCT+.
 - **Change pattern (1-16):** hold HOME and tap a white key. While playing, the change waits for the end of the bar.
+
+## A sound for every pattern
+
+Each pattern has its own sound: everything on the ENV pages, the LFOs, the bend RANGE and SLIDE, the mixer levels and all the FX
+pages. Turn a knob and it changes the pattern you are on, and no other. When the next pattern starts, by hand, in a song or from a
+drum machine, all three tracks and the effects change at once, on its first step.
+
+- **To build a contrast:** make a pattern, copy it with EDIT + OCT+, go to the copy (hold HOME and tap its key) and twist it. A
+  copy starts with the same sound.
+- **To carry one track's sound to a pattern further away,** save it on [FILES](#sounds) and load it there.
+- **The same everywhere:** tempo, swing, key, scale, mutes and what the LINK page follows (which drum ducks belongs to the
+  pattern).
+- A note still ringing when the pattern changes goes on with the new sound. The TANK's tail rings on, in the new tank.
+- A project from before patterns had their own sounds gives every pattern the one it had.
 
 ## The tracks (ENV)
 
@@ -218,7 +233,7 @@ the track's **black key** (1-3). **OCT+/-** or the PRESETS knob also moves throu
 
 - **K1** picks a place. White key **1** loads it, **2** saves the track's sound there (so does SAVE), **3** clears it.
 - **K3** and **K4** write the name, as for a project.
-- **4 is BACK:** the track as it was when you opened its list. Try as many as you like, playing or stopped.
+- **4 is BACK:** the track as it was when you opened its list, or when this pattern came in. Try as many as you like, playing or stopped.
 - The track's black key again plays it. When stopped, loading plays it too.
 
 The first six places start with a built-in sound. You can save over one; clear the place and the built-in is back. The small
@@ -234,7 +249,8 @@ square marks the one you loaded or saved last.
 | 6 | **DEEP SUB** almost only the low end | **RAZOR** bright and sharp | **SOFT PAD** the gentle one |
 
 A sound is everything on the track's ENV pages, its two LFOs, and its bend RANGE and SLIDE. Notes, locks, the effects and the
-mix stay as they are. A sound you load is part of the project, so save the project too if you want it there next time.
+mix stay as they are. The sound you load goes to the pattern you are on and is part of the project, so save the project too if you
+want it there next time.
 
 **Nothing saves by itself.** After a save or a load, the FM-1 starts up with that project next time.
 

@@ -22,15 +22,14 @@
 /* ---------------- Flash storage ----------------
  * The stock sample bank is never played here, so the saves go in its first
  * sectors: two working copies, the project slots, then the sounds. Uploading
- * samples with the M-VAVE workbench overwrites them (the CRC then rejects the
- * save, and the first stock project loads). */
+ * samples would erase them, so assemble_firmware.sh takes that out. */
 #define VS_FLASH_BASE   ((uint32_t)GROOVE_SAMPLE_OFFSET)
 #define VS_SLOT_SECTORS 3u
 #define VS_SLOT_BYTES   (VS_SLOT_SECTORS * FM1_FLASH_SECTOR_BYTES)
 /* Not CUdGEL's: neither firmware loads the other's saves by mistake. */
 #define VS_MAGIC        0x31444e55u   /* "UND1": working copy (A/B) */
 #define VS_PMAGIC       0x50444e55u   /* "UNDP": project slot */
-#define VS_VERSION      2u            /* 1: BASS and LEAD had other voices, and there were no bends */
+#define VS_VERSION      3u            /* 1: BASS and LEAD had other voices, and there were no bends; 2: one sound for every pattern */
 /* Layout: working copy A/B, then VS_SLOTS project slots. */
 #define VS_PROJ_BASE    (VS_FLASH_BASE + 2u * VS_SLOT_BYTES)
 _Static_assert(GROOVE_SAMPLE_OFFSET + (2u + VS_SLOTS) * 3u * 4096u <= GROOVE_LIBRARY_OFFSET,
@@ -53,7 +52,8 @@ static uint32_t save_sequence;
 /* How much of a save this version and size hold, or 0 for none we know */
 static size_t save_bytes(const struct vs_header *h)
 {
-    const size_t n = h->version == VS_VERSION ? sizeof(struct vs_state) : h->version == 1u ? offsetof(struct vs_state, bend) : 0;
+    const size_t n = h->version == VS_VERSION ? sizeof(struct vs_state) : h->version == 2u ? offsetof(struct vs_state, kit)
+                   : h->version == 1u ? offsetof(struct vs_state, bend) : 0;
     return h->size == n ? n : 0;
 }
 static int record_read(uint32_t at, uint32_t magic, struct vs_header *h, struct vs_state *s)
@@ -64,7 +64,7 @@ static int record_read(uint32_t at, uint32_t magic, struct vs_header *h, struct 
     if (!bytes) return -1;
     if (fm1_flash_read(at + sizeof *h, s, bytes) != FM1_FLASH_OK) return -1;
     if (vs_crc32(s, bytes) != h->crc) return -1;
-    if (h->version == 1u) vs_state_upgrade(s);
+    if (h->version < VS_VERSION) vs_state_upgrade(s, h->version);
     if (!vs_state_valid(s)) return -1;
     return 0;
 }
@@ -87,10 +87,15 @@ static void storage_load(void)
 }
 
 static int storage_write(uint32_t at, uint32_t magic, uint32_t sequence);
+static void save_copy(void)
+{
+    save_buffer = *vs_state();                 /* stable copy: the audio side may change "current" */
+    save_buffer.current = (uint8_t)vs_pattern_live();   /* the pattern these settings are for, if it just did */
+}
 static int storage_save(void)
 {
     if (fm1_flash_size() < VS_FLASH_BASE + 2u * VS_SLOT_BYTES) return -1;
-    save_buffer = *vs_state();                 /* stable copy: the audio side may change "current" */
+    save_copy();
     unsigned slot = (save_sequence + 1u) & 1u; /* alternate: the other slot survives a power cut */
     uint32_t at = VS_FLASH_BASE + slot * VS_SLOT_BYTES;
     vs_flash_busy(1);                          /* audio side: no Flash-resident setup now */
@@ -118,7 +123,7 @@ static int project_save(unsigned slot)
 {
     if (slot >= VS_SLOTS) return -1;
     vs_state()->slot = (uint8_t)slot;
-    save_buffer = *vs_state();
+    save_copy();
     vs_flash_busy(1);
     int r = storage_write(VS_PROJ_BASE + slot * VS_SLOT_BYTES, VS_PMAGIC, 0);
     vs_flash_busy(0);

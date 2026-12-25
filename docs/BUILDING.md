@@ -15,7 +15,7 @@ tools/      assemble_firmware.sh, run_tests.sh, doc_screens.sh, and the checks t
 ## Tests
 
 `tools/run_tests.sh` (Linux, gcc and clang, under a minute; downloads fm1_open on the first run) runs every host check side by
-side: the stock projects, the TANK, the voices, the bends, the built-in sounds, HOME's knobs, the sequencer, the clock, every
+side: the stock projects, the TANK, the voices, the bends, the built-in sounds, HOME's knobs, the sequencer, the patterns' sounds, the clock, every
 screen, saves and MIDI, under ASan/UBSan, and a type-check of the assembled device tree. `tools/run_tests.sh seq clock` runs only
 those two. Each one's output is in `build/logs/`.
 
@@ -57,9 +57,14 @@ cd build/fm1-synth
   flash is being written.
 - **Saves** are a versioned copy of `struct vs_state`, with their own magic, so CUdGEL's saves never load here or the other
   way round. To add a field, append it, raise `VS_VERSION` in `firmware/screen.c`, and keep loading the older size.
-  Version 1 had other BASS and LEAD voices and no bends; `vs_state_upgrade` carries it over.
+  Version 1 had other BASS and LEAD voices and no bends, and version 2 one sound for every pattern; `vs_state_upgrade` carries
+  them over.
+- **A sound for every pattern:** `param`, `mparam`, `lfo` and `bend` in `struct vs_state` are the sound in use, and `kit[]` holds
+  every pattern's. The control loop works out the next pattern's coefficients ahead of time (`vs_lfo_tick`), the audio side takes
+  them on the pattern's first step (`kit_flip`), and the control loop then moves the settings. Tempo, swing, key and scale are the
+  project's.
 - **What the stock firmware loses:** `tools/assemble_firmware.sh` cuts parts of fm1_open that never run here (its projects, its
-  editor commands, its factory voices) and takes them off the list `Build.ps1` checks. The stock instrument's own code is in a
+  editor commands, its factory voices, its sample bank) and takes them off the list `Build.ps1` checks. The stock instrument's own code is in a
   prebuilt library and stays.
 - **Version:** the `VERSION` file only (`X.Y.Z`, one digit each). It sets the boot screen and the update identity,
   `FM-1_85XYYZZ`. CUdGEL has the `84` band and M-VAVE's own builds use `FM-1_80000NN`.

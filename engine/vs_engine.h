@@ -56,6 +56,7 @@ enum vs_mparam {
     /* GLOBAL */ VS_M_TEMPO, VS_M_SWING, VS_M_LENGTH, VS_M_PATTERN,   /* the last two: key, scale */
     VS_NMPARAM
 };
+#define VS_NFX VS_M_TEMPO            /* the ones before GLOBAL are part of each pattern's sound */
 enum { VS_NODE_CLEAN, VS_NODE_GRIT, VS_NODE_FOLD, VS_NODE_RUST, VS_NNODE };
 /* What ducks: AUTO = CUdGEL's KICK while it is heard, else every beat; BEAT;
  * then one of CUdGEL's eight tracks (MIDI notes 36-43); ANY of them. */
@@ -95,7 +96,16 @@ struct vs_pattern {
     uint8_t length[VS_TRACKS];     /* 1..64 */
 };
 
-/* Persistent state: everything a save writes. */
+/* Everything that makes a pattern's sound: the three tracks, their LFOs and
+ * bends, and the effects. Laid out as the start of struct vs_state is. */
+struct vs_kit {
+    uint8_t param[VS_TRACKS][VS_NPARAM], fx[VS_NFX];
+    uint8_t lfo[VS_TRACKS][2][4], bend[VS_TRACKS][2];
+};
+
+/* Persistent state: everything a save writes. param, mparam, lfo and bend are
+ * the sound in use, the current pattern's; its own kit is only brought up to
+ * date when another pattern takes over. */
 struct vs_state {
     uint8_t param[VS_TRACKS][VS_NPARAM];
     uint8_t mparam[VS_NMPARAM];
@@ -111,6 +121,7 @@ struct vs_state {
     uint8_t lfo[VS_TRACKS][2][4];  /* two LFOs a track: DEST (0 off, 1.. sound entry), RATE, DEPTH (64 = 0), SHAPE */
     uint8_t punch[VS_PATTERNS][6]; /* punch-in lane: BLOOM, ENTOMB, DROWN; [row*2 + s/8] bit s%8 = step s of each bar */
     uint8_t bend[VS_TRACKS][2];    /* since version 2: RANGE 1..24 semitones, SLIDE */
+    struct vs_kit kit[VS_PATTERNS]; /* since version 3: every pattern's sound */
 };
 enum { VS_LINK_CLOCK = 1, VS_LINK_PATTERN = 2, VS_LINK_MOVES = 4 };
 #define VS_SLOTS 16
@@ -177,6 +188,8 @@ void vs_perf(unsigned mask);
 unsigned vs_lane_now(void);   /* the punch-in lane: bits 0-2 firing (as VS_PERF_*), 4-7 its step; 0 when stopped */
 void vs_pattern_select(unsigned index);            /* queued to bar end if running */
 unsigned vs_pattern_pending(void);                 /* 0xff when none */
+void vs_pattern_copy(unsigned to);                 /* the current one, its locks, moves and sound */
+unsigned vs_pattern_live(void);                    /* whose sound the state holds: the current one, a moment later */
 void vs_record_hit(unsigned track, unsigned accent); /* quantized live record */
 void vs_record_note(unsigned track, unsigned accent, unsigned note);   /* with its note */
 
@@ -213,7 +226,8 @@ const char *vs_shape_name(unsigned shape);
 const int8_t *vs_shape_semis(unsigned shape);         /* four of them */
 void vs_engine_new_project(void);   /* the same sounds, every pattern empty, no song */
 /* LFOs: the panel task calls vs_lfo_tick often; it moves each track's sound
- * around its settings without touching them. */
+ * around its settings without touching them, and swaps the sound when the
+ * pattern changes. */
 void vs_lfo_tick(uint32_t now_ms);
 int vs_lfo_value(unsigned t, unsigned i);          /* -256..256, the LFO's output now */
 const char *vs_lfo_rate_name(unsigned r);          /* r < VS_LFO_RATES */
@@ -243,7 +257,7 @@ unsigned vs_scan_now(void);                        /* where it is right now */
 int vs_vco_point(unsigned wave, unsigned i);       /* a BASS wave, i 0..63 of a turn: -100..100 */
 
 /* --- Persistence helpers --- */
-void vs_state_upgrade(struct vs_state *s);         /* a version 1 save: BASS and LEAD had other voices */
+void vs_state_upgrade(struct vs_state *s, unsigned version);   /* 1: BASS and LEAD had other voices; 1, 2: one sound for every pattern */
 uint32_t vs_crc32(const void *data, size_t bytes);
 int vs_state_valid(const struct vs_state *s);
 
