@@ -563,6 +563,7 @@ static void bottom_her(uint32_t now)
     if (knob_help()) { bottom(now, knob_help()); return; }
     int speaking;
     const char *say = she_says(now, &speaking);
+    if (say == her_talk(now)) { bottom(now, say); return; }      /* talking: each line stands still */
     char line[80]; int n = 0;
     for (const char *p = say; *p && n < 78; ++p) line[n++] = *p == '\n' ? ' ' : *p;
     line[n] = 0;
@@ -574,12 +575,12 @@ static void bottom_her(uint32_t now)
 }
 
 /* Her eyes, at the right end of a red banner: shut and weeping. They open
- * when the kick lands. */
+ * when the kick lands, and while CUdGEL's character talks to her. */
 static void banner_eyes(int x0, int y0, int y1, int shake, uint32_t now)
 {
     for (int e = 0; e < 2; ++e) {
         int x = x0 + e * 24 + (shake ? (int)(vs_gfx_rand() % 3u) - 1 : 0), y = y0 + 6;
-        if (ducked()) { vs_gfx_rect(x, y, 18, 9, BG); vs_gfx_rect(x + 6, y + 2, 5, 5, INK); }
+        if (ducked() || listening(now)) { vs_gfx_rect(x, y, 18, 9, BG); vs_gfx_rect(x + 6, y + 2, 5, 5, INK); }
         else {
             for (int i = 0; i < 18; ++i) vs_gfx_rect(x + i, y + 7 - (i - 9) * (i - 9) / 20, 1, 2, BG);
             for (int k = 0; k < 4; ++k) vs_gfx_rect(x + 2 + k * 4, y + 9 - (k == 0 || k == 3), 1, 3, BG);
@@ -811,8 +812,10 @@ static void draw_link(uint32_t now)
     static const char *const yes[4] = { "CUdGEL", "FOLLOW", "", "SHARED" };
     for (int k = 0; k < 4; ++k) if (k != 2) { r[k].v = (s->link & bit[k]) != 0; scopy(r[k].value, r[k].v ? yes[k] : "OWN", sizeof r[k].value); }
     vs_mparam_format(VS_M_DKFROM, r[2].value); r[2].v = s->mparam[VS_M_DKFROM];
+    int w = vs_clock_wobble(); char say[28] = "CLOCK WOBBLE, MS: ";
+    if (w >= 0) sint(say + 18, w, 1);
     picture_page(on ? "LINK   CONNECTED" : "LINK   ALONE", on ? "LINKED" : "ALONE", 0, 1, r,
-                 on ? "EVERYTHING HERE IS FROM ITS CABLE" : "ON CUdGEL: HOLD EDIT, PRESS GLO", now);
+                 w >= 0 ? say : on ? "IT HEARS CUdGEL" : "ON CUdGEL: HOLD EDIT, PRESS GLO", now);
     vs_gfx_rect(12, 64, 78, 42, INK); vs_gfx_text_bold(21, 81, "CUdGEL", BG, 1); vs_gfx_rect(18, 70, 66, 2, BG);
     frame2(150, 64, 78, 42, INK); vs_gfx_text_bold(159, 81, "IKLwA", INK, 1);
     if (on) {
@@ -1128,7 +1131,8 @@ static const char *home_line(uint32_t now)
     if (ui.loaded_at && now - ui.loaded_at < 4000u) return "IT REMEMBERS YOU.";
     if (vs_state()->current == 12) return "NOT THIS ONE.";
     if (vs_state()->mparam[VS_M_TEMPO] == 66) return "THE ROOM HAS CHANGED.";
-    return her_lines[(now / 4500u * 7u) % (unsigned)N_LINES];
+    const char *talk = her_talk(now);
+    return talk ? talk : her_lines[(now / 4500u * 7u) % (unsigned)N_LINES];
 }
 
 /* Her line, on one row. While flip < 260 the letters spin before they
@@ -1148,20 +1152,24 @@ static void oval(int cx, int cy, int rx, int ry, uint8_t c)
         vs_gfx_rect(cx - w, cy + y, 2 * w + 1, 1, c);
     }
 }
-/* almost nothing: two lids, a tear from each, a mouth */
+/* almost nothing: two lids, a tear from each, a mouth. Her eyes open and look
+ * aside while CUdGEL's character talks; her mouth moves while she answers. */
 static void her_face(int cx, int hy, uint32_t now)
 {
+    const int hears = listening(now), open = ducked() || hears;
+    const int talks = talk_turn(now) == TALK_HERS && now - ui.cue_at < 2200u;
     for (int e = -1; e <= 1; e += 2) {
         int ex = cx + e * 8;
         for (int i = -5; i <= 5; ++i) {
             vs_gfx_rect(ex + i, hy + 1 - i * i / 9, 1, 2, INK);
-            if (ducked()) vs_gfx_rect(ex + i, hy - 3 + i * i / 9, 1, 2, INK);
+            if (open) vs_gfx_rect(ex + i, hy - 3 + i * i / 9, 1, 2, INK);
         }
-        if (ducked()) vs_gfx_rect(ex - 1, hy - 2, 3, 3, INK);
+        if (open) vs_gfx_rect(ex - 1 + (hears ? 2 : 0), hy - 2, 3, 3, INK);
         int fall = (int)((now / 40u + (e > 0 ? 17u : 0u)) % 30u);
         vs_gfx_rect(ex - 1, hy + 4, 2, fall < 22 ? fall : 22, INK);
     }
-    if (ui.possessed) vs_gfx_rect(cx - 4, hy + 15, 9, 11, INK); else vs_gfx_rect(cx - 3, hy + 19, 7, 2, INK);
+    if (ui.possessed) vs_gfx_rect(cx - 4, hy + 15, 9, 11, INK);
+    else { const int gape = talks ? (int)(now / 110u * 5u % 7u) : 0; vs_gfx_rect(cx - 3, hy + 19 - gape / 2, 7, 2 + gape, INK); }
 }
 /* Her other faces, as CUdGEL's character has his */
 static void other_face(int form, int cx, int hy, uint32_t now)
@@ -1363,6 +1371,7 @@ void vs_ui_draw(uint32_t now)
     ui.was_running = run;
     if (run) ui.ever_played = 1;
     hits_update(now);
+    if (vs_link_cue_now() != ui.cue) { ui.cue = vs_link_cue_now(); ui.cue_at = now; }
     if (ui.view == VIEW_BOOT) { draw_boot(now); return; }
     /* a knob turning on HOME: every other frame is the shapes and knobs alone, so they follow the hand */
     if (ui.view == VIEW_HOME && (ui.frame & 1u) && now - ui.knob_at < 400u) { home_knobs(now); return; }

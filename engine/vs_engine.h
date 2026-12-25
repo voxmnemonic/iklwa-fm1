@@ -159,6 +159,8 @@ void vs_duck_hit(unsigned track, unsigned velocity);   /* MIDI task: CUdGEL's tr
 void vs_link_perf(unsigned mask);                 /* MIDI task: CUdGEL's held moves (VS_PERF_*) */
 int vs_linked(void);                              /* clock or hits heard in the last seconds */
 void vs_link_alive(void);                         /* MIDI task: something came from CUdGEL */
+void vs_link_cue(unsigned v);                     /* MIDI task: whose line it is, 0..127 (vs_ui.c, her_talk) */
+unsigned vs_link_cue_now(void);                   /* the last one in the low byte, a count above it; 0: none yet */
 unsigned vs_duck_view(void);                      /* 0..255: how far down the kick has it now */
 unsigned vs_duck_lane(void);                      /* bit s: a duck fell on step s of the bar */
 unsigned vs_tank_view(void);                      /* 0..255: how full the TANK is */
@@ -167,7 +169,9 @@ void vs_trigger_note(unsigned track, unsigned velocity, unsigned note);  /* pane
 void vs_hold(unsigned track_mask);   /* keys down; a synth note played from one sustains until it lifts */
 void vs_note_name(unsigned track, unsigned note, char out[5]);   /* e.g. "F#3" for a step note */
 void vs_transport(int run);                        /* 1 start, 0 stop */
-void vs_clock_step(void);                          /* MIDI task: every 6th MIDI clock after Start */
+void vs_clock_pulse(void);                         /* MIDI task: a MIDI clock, 24 a beat */
+unsigned vs_clock_tempo(void);                     /* the incoming clock's BPM * 16; 0: none, or not sure yet */
+int  vs_clock_wobble(void);                        /* how far off its pulses come, ms; -1: no clock */
 int  vs_running(void);
 void vs_perf(unsigned mask);
 unsigned vs_lane_now(void);   /* the punch-in lane: bits 0-2 firing (as VS_PERF_*), 4-7 its step; 0 when stopped */
