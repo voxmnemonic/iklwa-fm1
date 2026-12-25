@@ -159,6 +159,8 @@ void vs_duck_hit(unsigned track, unsigned velocity);   /* MIDI task: CUdGEL's tr
 void vs_link_perf(unsigned mask);                 /* MIDI task: CUdGEL's held moves (VS_PERF_*) */
 int vs_linked(void);                              /* clock or hits heard in the last seconds */
 void vs_link_alive(void);                         /* MIDI task: something came from CUdGEL */
+void vs_link_cue(unsigned v);                     /* MIDI task: whose line it is, 0..127 (vs_ui.c, her_talk) */
+unsigned vs_link_cue_now(void);                   /* the last one in the low byte, a count above it; 0: none yet */
 unsigned vs_duck_view(void);                      /* 0..255: how far down the kick has it now */
 unsigned vs_duck_lane(void);                      /* bit s: a duck fell on step s of the bar */
 unsigned vs_tank_view(void);                      /* 0..255: how full the TANK is */

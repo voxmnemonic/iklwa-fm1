@@ -82,6 +82,7 @@ int main(void)
     tap(VS_B_FX); knob(0, 30); knob(0, 10); tick_ms(900); shot("node");
     tap(VS_B_FX); tick_ms(900); shot("duck"); tap(VS_B_FX); tick_ms(900); shot("output");
     tap(VS_B_GLO); tick_ms(700); shot("global"); tap(VS_B_GLO); knob(1, 1); tick_ms(700); shot("link");
+    tap(VS_B_HOME); while (now % 11000u > 1000u) tick_ms(90); vs_link_cue(3); tick_ms(900); shot("talk"); tap(VS_B_GLO); tap(VS_B_GLO); tick_ms(15000);   /* her line */
     linked = 0; tick_ms(2600); shot("alone"); linked = 1;
     tap(VS_B_GLO); tick_ms(700); shot("song");
     tap(VS_B_LFO); for (int i = 0; i < 12; ++i) knob(0, 1); knob(1, 1); knob(2, 40); tick_ms(700); shot("lfo"); knob(2, -40); for (int i = 0; i < 12; ++i) knob(0, -1); tap(VS_B_ARP); knob(0, 1); knob(0, 1); knob(0, 1); tick_ms(700); shot("mixer");

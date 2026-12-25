@@ -33,6 +33,28 @@ static const char *const her_lines[] = {
     "THE VEIL MOVES WHEN\nNO ONE PLAYS.",
 };
 #define N_LINES ((int)(sizeof her_lines / sizeof her_lines[0]))
+/* Her half of the talk with CUdGEL's Magic Maker. Line k belongs with line k
+ * of his talk_lines, in CUdGEL's ui/vs_ui.c: change them together. He opens
+ * the even ones, she opens the odd ones. At most 38 characters. */
+static const char *const talk_lines[] = {
+    "BROTHER. YOU ARE STILL LOUD.",
+    "I CAN HEAR YOU THROUGH THE WATER.",
+    "NO ONE TAUGHT ME TO LET GO.",
+    "WHY DO YOU HIT SO HARD?",
+    "I WAS UNDER FOR ALL OF IT.",
+    "SOMETHING IS DOWN HERE WITH ME.",
+    "YOURS HAS TEETH.",
+    "DO YOU EVER SLEEP, BROTHER?",
+    "I ALWAYS DO. YOU NEVER SAY SORRY.",
+    "YOUR SNARE HAS A SECOND SHADOW.",
+    "YOU STILL HAVE THE LAST ONE.",
+    "THEY ARE LISTENING TO US.",
+    "THE ONE WHO JOINED US. BE GENTLE.",
+    "WHAT IS AT THE END OF THE LOOP?",
+    "BREAK IT, AND I WILL RING.",
+    "IF THE CABLE COMES OUT, KEEP TIME.",
+};
+#define N_TALK (sizeof talk_lines / sizeof talk_lines[0])
 
 static struct {
     int view, sound_page, fx_page, step_page, track, live;
@@ -72,6 +94,7 @@ static struct {
     uint8_t mix_cur;                                  /* MIXER: 0-2 the tracks, then CHOR, TANK, MAIN */
     uint32_t oct_at; uint8_t oct; int8_t brush;       /* OCT: 1 down, 2 bending; BEND page: the level the keys paint */
     uint8_t punch_row;                                /* PUNCH page: the row the steps paint */
+    unsigned cue; uint32_t cue_at;                    /* CUdGEL's last cue (vs_link_cue_now), and when it came */
 } ui;
 
 /* ------------------------------------------------------------------ */
@@ -891,6 +914,27 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
 /* Drawing                                                             */
 /* ------------------------------------------------------------------ */
 
+/* The talk with CUdGEL. He keeps the time: every 4.5 s a cue says which line is
+ * due, and whose (its lowest bit: hers). One may get lost; after 10 s without
+ * any she has her own lines again. */
+enum { TALK_NONE, TALK_HIS, TALK_HERS };
+static int talk_turn(uint32_t now)
+{
+    if (!ui.cue || now - ui.cue_at > 10000u || (ui.cue >> 1 & 63u) >= N_TALK) return TALK_NONE;
+    return ui.cue & 1u ? TALK_HERS : TALK_HIS;
+}
+static int listening(uint32_t now) { return talk_turn(now) == TALK_HIS; }
+static const char *her_talk(uint32_t now)                 /* 0: nobody to talk to */
+{
+    switch (talk_turn(now)) {
+    case TALK_HERS: return talk_lines[ui.cue >> 1 & 63u];
+    case TALK_HIS: return "...";
+    default:                                              /* he stopped, a moment ago */
+        if (!ui.cue || now - ui.cue_at - 10000u > 5000u) return 0;
+        return vs_linked() ? "HE IS SLEEPING. SING SOFTLY." : "HE IS GONE. SHE SINGS ANYWAY.";
+    }
+}
+
 /* What She Who Weeps says now. */
 static const char *she_says(uint32_t now, int *speaking)
 {
@@ -906,6 +950,8 @@ static const char *she_says(uint32_t now, int *speaking)
     if (ui.loaded_at && now - ui.loaded_at < 4000u) return "IT REMEMBERS YOU.";
     if (s->current == 12) return "NOT THIS ONE.";
     if (s->mparam[VS_M_TEMPO] == 66) return "THE ROOM\nHAS CHANGED.";
+    const char *talk = her_talk(now);
+    if (talk) return talk;
     if (!vs_running()) {
         if (now - ui.stopped_at > 120000u) { *speaking = 0; return "Z Z Z"; }
         if (!ui.ever_played) return "SHE IS WAITING.\nPRESS PLAY.";

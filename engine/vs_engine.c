@@ -1153,6 +1153,9 @@ int vs_bend_now(unsigned t) { return bend_q16[t] >> 8; }
 VS_CTRL uint8_t vs_bend_ext(unsigned e, int l) { return (uint8_t)((e & 31u) | (unsigned)(l < 0 ? 3 - l : l) << 5); }
 VS_CTRL void vs_duck_hit(unsigned t, unsigned v) { if (t < 8u) { dk_vel[t] = (uint8_t)v; ++dk_cnt[t]; } }
 void vs_link_alive(void) { ++link_seq; }
+static volatile uint16_t link_cue;
+void vs_link_cue(unsigned v) { link_cue = (uint16_t)(((link_cue >> 8) % 255u + 1u) << 8 | (v & 127u)); }   /* the count skips 0 */
+unsigned vs_link_cue_now(void) { return link_cue; }
 void vs_link_perf(unsigned mask) { link_mask = st.link & VS_LINK_MOVES ? mask : 0; }
 int vs_linked(void) { return link_idle < 2u * VS_SR; }
 unsigned vs_duck_view(void) { return dk_view; }
