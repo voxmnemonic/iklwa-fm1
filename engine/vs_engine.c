@@ -47,6 +47,12 @@ static inline __attribute__((always_inline)) int32_t mulq(int32_t a, int32_t b, 
  * turning the loop into memset(), whose code is in flash. */
 VS_INLINE void zero32(int32_t *p, unsigned n) { for (unsigned i = 0; i < n; ++i) { p[i] = 0; __asm__ volatile("" ::: "memory"); } }
 VS_INLINE void zero16(int16_t *p, unsigned n) { for (unsigned i = 0; i < n; ++i) { p[i] = 0; __asm__ volatile("" ::: "memory"); } }
+VS_INLINE int32_t copy32(void *to, const void *from, unsigned bytes)   /* 0: it was the same already */
+{
+    int32_t *d = (int32_t *)to, x = 0; const int32_t *s = (const int32_t *)from;
+    for (unsigned i = 0; i < bytes / 4u; ++i) { x |= d[i] ^ s[i]; d[i] = s[i]; __asm__ volatile("" ::: "memory"); }
+    return x;
+}
 #define MULQ(a, b, s) mulq((int32_t)(a), (int32_t)(b), (s))
 #define K_Q24(x) ((int32_t)((x) * 16777216.0 + 0.5))     /* constant folding only */
 #define K_Q30(x) ((int32_t)((x) * 1073741824.0 + 0.5))
@@ -216,9 +222,10 @@ static int32_t ld_s[4], ld_g, ld_i;                                 /* BASS's la
  * points. High notes play the smaller ones, so they do not alias. Q14. */
 #define WT_LEN 373
 #define WT_SH(sz) ((sz) ? (sz) - 1 : 0)         /* 128 >> this: its points in half a turn */
-static int16_t wt[VS_WAVES][WT_LEN];
+static int16_t wt[2][VS_WAVES][WT_LEN];         /* the one playing, and the next pattern's */
 static const uint16_t wt_at[5] VS_AUDIO_DATA = { 0, 129, 258, 323, 356 };
-static int wt_built = -1;
+static int8_t wt_built[2] = { -1, -1 };          /* the table in each */
+static volatile uint8_t wt_now, wt_next;
 #define WT_TOP (((VS_WAVES - 1) << 16) - 1)
 static int32_t bend_q16[VS_TRACKS]; static uint32_t bend_mul[VS_TRACKS];   /* the bends now: semitones, and as a factor, Q18 */
 static volatile int8_t bend_hand[VS_TRACKS], bend_step[VS_TRACKS]; static volatile int16_t bend_midi[VS_TRACKS];
@@ -239,7 +246,7 @@ static const struct vs_coef *next_coef;               /* audio side: set just be
 static struct vs_voice voice[VS_TRACKS];
 
 /* Master derived values */
-static struct {
+static struct vs_master {
     uint32_t ch_rate, ch_width; int32_t ch_depth_q16, ch_ret;
     int32_t tk_len[8], tk_g[8];                       /* line lengths Q8 (half-rate samples), loop gains Q24 */
     int32_t tk_c, tk_s, tk_ap, tk_lp, tk_hp;          /* mixing angle, diffusion, tone */
@@ -249,6 +256,15 @@ static struct {
     struct vs_dirt d; uint32_t tone; int32_t out;
     uint32_t step_q8; int32_t swing_q16;
 } m;
+
+/* Every pattern has its own sound. The control loop works out the next one
+ * ahead of time, like the locks, and the audio side takes it whole on the step
+ * where the pattern changes. The control loop then moves the settings: the old
+ * ones into their pattern's kit, the new ones out of theirs. */
+static struct vs_coef next_coefs[VS_TRACKS]; static struct vs_master next_m;
+static volatile uint8_t kit_ready = 0xff;             /* the pattern those two are for; 0xff: none yet */
+static volatile uint8_t kit_now;                      /* the pattern whose sound plays */
+static uint8_t kit_live;                              /* control loop: the pattern whose settings st holds */
 
 /* Event rings: one per producer (panel task, MIDI task). note < 16: a scale
  * step; 0x80 | n: MIDI note n, vel 0 its note off. */
@@ -465,10 +481,11 @@ VS_CTRL static int key_shift(int tune, unsigned t)
     int off = (int)((tune_semi(tune) + 4 + 12 - k) % 12);    /* semitones down... */
     return off > tune_semi(tune) ? off - 12 : off;            /* ...or up, at the very bottom */
 }
+static void recompute_track(unsigned t);
 VS_CTRL unsigned vs_key_step(int d)
 {
     unsigned k = st.mparam[VS_M_LENGTH] < 12 ? st.mparam[VS_M_LENGTH] : 12;
-    if (d) { k = (k + (d > 0 ? 1u : 12u)) % 13u; st.mparam[VS_M_LENGTH] = (uint8_t)k; vs_engine_apply_all(); }
+    if (d) { k = (k + (d > 0 ? 1u : 12u)) % 13u; st.mparam[VS_M_LENGTH] = (uint8_t)k; for (unsigned t = 0; t < VS_TRACKS; ++t) recompute_track(t); }
     return k;
 }
 /* TUNE up or down an octave (12 semitones) */
@@ -534,10 +551,10 @@ VS_CTRL static int32_t wt_sum(const int32_t *a, int nh, int i, int sh)   /* poin
     for (int h = 1; h <= nh; ++h) s += (int64_t)a[h] * tab_sin_q15[(unsigned)(h * i) << (sh + 2) & 1023u];
     return (int32_t)(s >> 15);
 }
-VS_CTRL static __attribute__((noinline)) void wt_build(int type)
+VS_CTRL static __attribute__((noinline)) void wt_build(unsigned b, int type)
 {
     uint32_t rng = 0x6d2b79f5u;
-    wt_built = type;
+    wt_built[b] = (int8_t)type;
     for (int u = 0; u < VS_WAVES; ++u) {
         int32_t a[65];                                      /* the harmonics, Q12 */
         for (int h = 1; h <= 64; ++h) {
@@ -566,11 +583,13 @@ VS_CTRL static __attribute__((noinline)) void wt_build(int type)
         while ((uint32_t)((n + 1) * (n + 1)) <= e) ++n;
         int32_t g = (7400 << 12) / (n + 1), top = (32000 << 12) / peak;
         if (g > top) g = top;
-        int16_t *o = wt[u];
+        int16_t *o = wt[b][u];
         for (int sz = 0; sz < 5; ++sz)
             for (int i = 0; i <= 128 >> WT_SH(sz); ++i) *o++ = (int16_t)clampi32((int32_t)(((int64_t)wt_sum(a, 64 >> sz, i, WT_SH(sz)) * g) >> 12), -32767, 32767);
     }
 }
+
+VS_CTRL static void copy(void *d, const void *s, unsigned n) { while (n--) ((uint8_t *)d)[n] = ((const uint8_t *)s)[n]; }
 
 /* How far along its PATH a step of LEAD is, Q8: RISE, BOUNCE, BEAT, ZIGZAG, RANDOM */
 VS_RARE int path_at(int path, unsigned s, unsigned len)
@@ -652,9 +671,19 @@ VS_CTRL static __attribute__((noinline)) void compute_coef(struct vs_coef *c, co
     }
 }
 
+/* LEAD's table for the sound playing, or the next one: they share it if they can */
+VS_CTRL static void wt_pick(int next, const uint8_t *p)
+{
+    const int w = (p[VS_WAVE] * VS_TABLES) >> 7; unsigned b = wt_now;
+    if (next && wt_built[b] != w) b ^= 1u;
+    if (wt_built[b] != w) { kit_ready = 0xff; wt_build(b, w); }
+    if (next) wt_next = (uint8_t)b;
+}
+
 VS_CTRL static __attribute__((noinline)) void recompute_track(unsigned t)
 {
-    if (t == VS_LEAD_T) { int w = (st.param[t][VS_WAVE] * VS_TABLES) >> 7; if (w != wt_built) wt_build(w); }
+    if (kit_live != kit_now) return;                        /* the pattern just changed: vs_lfo_tick sorts it out */
+    if (t == VS_LEAD_T) wt_pick(0, st.param[t]);
     compute_coef(&coef[t], st.param[t], t); lock_buf[t] = -1;
 }
 
@@ -701,18 +730,23 @@ VS_CTRL unsigned vs_lock_count(unsigned pat)
 }
 #endif
 
+/* The pattern the next bar plays, or with `far` the one after this, bars away or not */
+VS_CTRL static unsigned pattern_after(int far)
+{
+    if (st.song_on && st.song_len) {                        /* the song may be about to move on */
+        const unsigned sp = song_pos < st.song_len ? song_pos : 0;
+        if (!running) return st.song[song_from < st.song_len ? song_from : 0].pattern;
+        if ((tick && song_bar + 1u >= st.song[sp].bars) || (far && pattern_pending == 0xff)) return st.song[(sp + 1u) % st.song_len].pattern;
+    }
+    const unsigned q = pattern_pending;
+    return q != 0xff ? q : st.current;
+}
+
 VS_CTRL void vs_locks_prepare(void)
 {
     static unsigned rr;
     uint32_t T = running ? tick : 0;                        /* the next step to play */
-    unsigned pi = st.current;
-    if (st.song_on && st.song_len) {                        /* the song may be about to move on */
-        unsigned sp = song_pos < st.song_len ? song_pos : 0;
-        if (!running) pi = st.song[song_from < st.song_len ? song_from : 0].pattern;
-        else if (T && (T & 15u) == 0 && song_bar + 1u >= st.song[sp].bars) pi = st.song[(sp + 1u) % st.song_len].pattern;
-    }
-    if (pattern_pending != 0xff && (T & 15u) == 0) pi = pattern_pending;
-    pi %= VS_PATTERNS;
+    const unsigned pi = T & 15u ? st.current : pattern_after(0);
     const struct vs_pattern *p = &st.pattern[pi];
     const struct vs_lock *l = st.lock[pi];
     for (unsigned t = 0; t < VS_TRACKS; ++t) {
@@ -720,7 +754,7 @@ VS_CTRL void vs_locks_prepare(void)
         unsigned len = p->length[t]; if (!len || len > VS_MAX_STEPS) len = 16;
         unsigned pos = (unsigned)(T % len);
         uint8_t pv[VS_NPARAM]; int any = 0;
-        for (unsigned k = 0; k < VS_NPARAM; ++k) pv[k] = st.param[t][k];
+        copy(pv, pi == kit_live ? st.param[t] : st.kit[pi].param[t], VS_NPARAM);
         for (unsigned i = 0; i < VS_LOCKS; ++i)
             if (l[i].step == pos && l[i].track == t && l[i].param < VS_NPARAM) { pv[l[i].param] = l[i].value; any = 1; }
         lock_buf[t] = -1;
@@ -751,50 +785,49 @@ VS_CTRL static int32_t regen_q24(int v)
     int32_t u = (112 - v) * 149797;                          /* 1 at 0, 0 at 112 */
     return Q24 - MULQ(u, u, 24);
 }
-VS_CTRL static void recompute_master(void)
+VS_CTRL static void recompute_master(struct vs_master *o, const uint8_t *p)
 {
-    const uint8_t *p = st.mparam;
-    m.ch_rate = chorus_inc(p[VS_M_CHRATE]);
-    m.ch_depth_q16 = p[VS_M_CHDEPTH] * 170000;              /* 7.5 ms max, samples Q16 */
-    m.ch_width = p[VS_M_CHWIDTH];
-    m.ch_ret = p[VS_M_CHRET] * p[VS_M_CHRET] * 1300;
+    o->ch_rate = chorus_inc(p[VS_M_CHRATE]);
+    o->ch_depth_q16 = p[VS_M_CHDEPTH] * 170000;              /* 7.5 ms max, samples Q16 */
+    o->ch_width = p[VS_M_CHWIDTH];
+    o->ch_ret = p[VS_M_CHRET] * p[VS_M_CHRET] * 1300;
     /* the tank */
     {   int dense = p[VS_M_DENSE], v = p[VS_M_TIME];
         int32_t top = (int32_t)((TK_SIZE - 180u) << 8), len = (150 << 8) + (int32_t)((int64_t)(top - (150 << 8)) * v * v / 16129);
         int32_t g = regen_q24(p[VS_M_REGEN]);
         for (unsigned i = 0; i < TK_LINES; ++i) {
             int32_t shr = tk_spread[i] * dense / 127;         /* out of 256 */
-            m.tk_len[i] = (len - (int32_t)(((int64_t)len * shr) >> 8)) & ~255;
-            m.tk_g[i] = Q24 - (int32_t)(((int64_t)(Q24 - g) * (256 - shr)) >> 8);   /* they die together */
+            o->tk_len[i] = (len - (int32_t)(((int64_t)len * shr) >> 8)) & ~255;
+            o->tk_g[i] = Q24 - (int32_t)(((int64_t)(Q24 - g) * (256 - shr)) >> 8);   /* they die together */
         }
         uint32_t th = (uint32_t)root(dense * 132104) * 32u;   /* to an eighth of a turn */
-        m.tk_c = lut_sin(th + (1u << 30)); m.tk_s = lut_sin(th);
-        m.tk_ap = MULQ(root(dense * 132104), K_Q24(0.62), 24);
+        o->tk_c = lut_sin(th + (1u << 30)); o->tk_s = lut_sin(th);
+        o->tk_ap = MULQ(root(dense * 132104), K_Q24(0.62), 24);
     }
     {   int t = p[VS_M_TTONE] - 64;                         /* below 0 darker each pass, above thinner */
-        m.tk_lp = t < 0 ? K_Q24(0.86) + t * 210000 : K_Q24(0.86);
-        m.tk_hp = t > 0 ? t * t * 1100 : 0; }
+        o->tk_lp = t < 0 ? K_Q24(0.86) + t * 210000 : K_Q24(0.86);
+        o->tk_hp = t > 0 ? t * t * 1100 : 0; }
     {   int d = p[VS_M_TDRIVE];
-        m.tk_node = (p[VS_M_NODE] * VS_NNODE) >> 7;
-        m.tk_drive = 65536 + d * d * 28;                    /* x1..x7.9, Q16 */
-        m.tk_make = (int32_t)(((int64_t)Q24 << 16) / m.tk_drive); }
-    m.tk_mod = p[VS_M_WANDER] * p[VS_M_WANDER] * 2;         /* up to 126 half-rate samples, Q8 */
-    m.tk_lfo = 12000u + (uint32_t)p[VS_M_WANDER] * 900u;    /* per half-rate sample */
-    {   int s = p[VS_M_SINK] - 64; m.tk_rise = s > 0;        /* below 0 the tail falls by octaves, above it climbs */
-        m.tk_sink = (s < 0 ? -s : s) * 150000; }
-    m.tk_ret = p[VS_M_TRET] * p[VS_M_TRET] * 1040;
-    if (m.tk_node) m.tk_ret = (int32_t)(((int64_t)m.tk_ret * (65536 + (m.tk_drive - 65536) / 2)) >> 16);   /* DRIVE thickens, it does not hide */
+        o->tk_node = (p[VS_M_NODE] * VS_NNODE) >> 7;
+        o->tk_drive = 65536 + d * d * 28;                    /* x1..x7.9, Q16 */
+        o->tk_make = (int32_t)(((int64_t)Q24 << 16) / o->tk_drive); }
+    o->tk_mod = p[VS_M_WANDER] * p[VS_M_WANDER] * 2;         /* up to 126 half-rate samples, Q8 */
+    o->tk_lfo = 12000u + (uint32_t)p[VS_M_WANDER] * 900u;    /* per half-rate sample */
+    {   int s = p[VS_M_SINK] - 64; o->tk_rise = s > 0;        /* below 0 the tail falls by octaves, above it climbs */
+        o->tk_sink = (s < 0 ? -s : s) * 150000; }
+    o->tk_ret = p[VS_M_TRET] * p[VS_M_TRET] * 1040;
+    if (o->tk_node) o->tk_ret = (int32_t)(((int64_t)o->tk_ret * (65536 + (o->tk_drive - 65536) / 2)) >> 16);   /* DRIVE thickens, it does not hide */
     /* ducking */
-    m.dk_from = (p[VS_M_DKFROM] * VS_NDKFROM) >> 7;
-    m.dk_depth = p[VS_M_DKDEPTH] * 132104;
-    m.dk_tank = p[VS_M_DKTANK] * 132104;
-    dirt_setup(&m.d, p[VS_M_DRIVE], 0, 0, 64, p[VS_M_DRIVE] ? 127 : 0, 16);
-    m.tone = tone_q30(p[VS_M_TONE]);
-    m.out = p[VS_M_OUT] * p[VS_M_OUT] * 1248;
+    o->dk_from = (p[VS_M_DKFROM] * VS_NDKFROM) >> 7;
+    o->dk_depth = p[VS_M_DKDEPTH] * 132104;
+    o->dk_tank = p[VS_M_DKTANK] * 132104;
+    dirt_setup(&o->d, p[VS_M_DRIVE], 0, 0, 64, p[VS_M_DRIVE] ? 127 : 0, 16);
+    o->tone = tone_q30(p[VS_M_TONE]);
+    o->out = p[VS_M_OUT] * p[VS_M_OUT] * 1248;
     unsigned bpm = p[VS_M_TEMPO] ? p[VS_M_TEMPO] : 120;
-    m.step_q8 = 169344000u / bpm;                           /* samples per 16th, Q8 */
-    m.swing_q16 = p[VS_M_SWING] * 170;                      /* up to 0.33 */
-    m.dk_inc = (int32_t)(Q24 / ((m.step_q8 * rel_32nds[(p[VS_M_DKREL] * VS_DK_RELS) >> 7]) >> 9));
+    o->step_q8 = 169344000u / bpm;                           /* samples per 16th, Q8 */
+    o->swing_q16 = p[VS_M_SWING] * 170;                      /* up to 0.33 */
+    o->dk_inc = (int32_t)(Q24 / ((o->step_q8 * rel_32nds[(p[VS_M_DKREL] * VS_DK_RELS) >> 7]) >> 9));
 }
 
 /* ------------------------------------------------------------------ */
@@ -933,6 +966,19 @@ static const uint8_t stock_locks[][4] = {
 };
 VS_CTRL static uint8_t bend_slide(unsigned t) { return t == VS_DRONE_T ? 72 : (uint8_t)(20 + 8 * t); }
 VS_CTRL static void bend_defaults(struct vs_state *s) { for (unsigned t = 0; t < VS_TRACKS; ++t) { s->bend[t][0] = 12; s->bend[t][1] = bend_slide(t); } }
+/* The sound in use becomes pattern q's, or the other way round */
+_Static_assert(offsetof(struct vs_kit, lfo) == offsetof(struct vs_state, mparam) + VS_NFX, "a kit starts as the state does");
+VS_CTRL static void kit_put(struct vs_state *s, unsigned q)
+{
+    struct vs_kit *k = &s->kit[q];
+    copy(k, s, sizeof k->param + sizeof k->fx); copy(k->lfo, s->lfo, sizeof k->lfo); copy(k->bend, s->bend, sizeof k->bend);
+}
+VS_CTRL static void kit_get(unsigned q)
+{
+    const struct vs_kit *k = &st.kit[q];
+    copy(&st, k, sizeof k->param + sizeof k->fx); copy(st.lfo, k->lfo, sizeof k->lfo); copy(st.bend, k->bend, sizeof k->bend);
+}
+VS_CTRL static void kit_all(struct vs_state *s) { for (unsigned q = 0; q < VS_PATTERNS; ++q) kit_put(s, q); }
 /* The shipped sounds, every pattern empty (length 16), no locks or LFOs */
 VS_CTRL static void kit_defaults(void)
 {
@@ -950,19 +996,16 @@ VS_CTRL static void kit_defaults(void)
     st.link = VS_LINK_CLOCK | VS_LINK_PATTERN | VS_LINK_MOVES;
     for (unsigned q = 0; q < VS_PATTERNS; ++q)
         for (unsigned i = 0; i < VS_LOCKS; ++i) st.lock[q][i].step = 0xff;
+    kit_all(&st);
 }
 /* ---- one track's sound on its own (the FILES page) ---- */
 VS_CTRL void vs_sound_get(unsigned t, struct vs_sound *s)
 {
-    for (unsigned i = 0; i < VS_NPARAM; ++i) s->param[i] = st.param[t][i];
-    for (unsigned i = 0; i < 8; ++i) s->lfo[i >> 2][i & 3u] = st.lfo[t][i >> 2][i & 3u];
-    s->bend[0] = st.bend[t][0]; s->bend[1] = st.bend[t][1];
+    copy(s->param, st.param[t], VS_NPARAM); copy(s->lfo, st.lfo[t], 8); copy(s->bend, st.bend[t], 2);
 }
 VS_CTRL void vs_sound_set(unsigned t, const struct vs_sound *s)
 {
-    for (unsigned i = 0; i < VS_NPARAM; ++i) st.param[t][i] = s->param[i];
-    for (unsigned i = 0; i < 8; ++i) st.lfo[t][i >> 2][i & 3u] = s->lfo[i >> 2][i & 3u];
-    st.bend[t][0] = s->bend[0]; st.bend[t][1] = s->bend[1];
+    copy(st.param[t], s->param, VS_NPARAM); copy(st.lfo[t], s->lfo, 8); copy(st.bend[t], s->bend, 2);
     recompute_track(t);
 }
 VS_CTRL int vs_sound_builtin(unsigned t, unsigned i, struct vs_sound *s)
@@ -970,8 +1013,7 @@ VS_CTRL int vs_sound_builtin(unsigned t, unsigned i, struct vs_sound *s)
     if (t >= VS_TRACKS || i >= VS_BUILTIN) return 0;
     const struct builtin *b = &builtins[t][i ? i - 1u : 0];
     const char *name = i ? b->name : builtin_first[t]; const uint8_t *p = i ? b->param : default_kit[t];
-    for (unsigned k = 0; k < VS_NAME_LEN; ++k) s->name[k] = name[k];
-    for (unsigned k = 0; k < VS_NPARAM; ++k) s->param[k] = p[k];
+    copy(s->name, name, VS_NAME_LEN); copy(s->param, p, VS_NPARAM);
     for (unsigned k = 0; k < 8; ++k) s->lfo[k >> 2][k & 3u] = k < 4 && i ? b->lfo[k] : (k & 3u) == 1 ? 3 : (k & 3u) == 2 ? 64 : 0;
     s->bend[0] = 12; s->bend[1] = bend_slide(t);
     return 1;
@@ -982,8 +1024,7 @@ VS_CTRL void vs_engine_load_stock(unsigned n)
 {
     const struct stock *k = &stocks[n % VS_STOCKS];
     kit_defaults();
-    for (unsigned i = 0; i < VS_NAME_LEN; ++i) st.name[i] = k->name[i];
-    for (unsigned i = 0; i < VS_NMPARAM; ++i) st.mparam[i] = k->master[i];
+    copy(st.name, k->name, VS_NAME_LEN); copy(st.mparam, k->master, VS_NMPARAM);
     for (unsigned t = 0; t < VS_TRACKS; ++t) {
         struct vs_sound s;
         vs_sound_builtin(t, k->sound[t], &s);
@@ -991,6 +1032,7 @@ VS_CTRL void vs_engine_load_stock(unsigned n)
         s.param[VS_LEVEL] = k->level[t];
         vs_sound_set(t, &s);
     }
+    kit_all(&st);                                           /* the same sound for every pattern */
     const char *c = k->notes;
     unsigned q = 0;
     for (; *c; ++q) {
@@ -1029,7 +1071,8 @@ VS_CTRL void vs_engine_new_project(void) { kit_defaults(); set_title("NEW DEPTHS
  * pages list them), RATE a note length synced to the tempo, DEPTH up to
  * +-64 steps of that parameter, SHAPE sine, triangle, saw, square or
  * random. They move the track's working sound (coef) and leave its
- * settings alone, so a save keeps what you set. */
+ * settings alone, so a save keeps what you set. The next pattern's sound is
+ * worked out here too, its LFOs where they will be. */
 static const uint8_t lfo_16ths[VS_LFO_RATES] = { 1, 2, 4, 8, 16, 32, 64, 128 };
 static const char *const lfo_rate_text[VS_LFO_RATES] = { "1/16", "1/8", "1/4", "1/2", "1 BAR", "2 BARS", "4 BARS", "8 BARS" };
 static const char *const lfo_shape_text[VS_LFO_SHAPES] = { "SINE", "TRI", "SAW", "SQUARE", "RANDOM" };
@@ -1038,54 +1081,82 @@ VS_CTRL const char *vs_lfo_shape_name(unsigned s) { return lfo_shape_text[s < VS
 static int16_t lfo_out[VS_TRACKS][2], lfo_rnd[VS_TRACKS][2];
 static uint16_t lfo_last[VS_TRACKS][2];
 static uint8_t lfo_was;                               /* tracks the LFOs moved last time */
-static uint64_t lfo_acc; static uint32_t lfo_was_at, lfo_at, lfo_seed = 0x2545f491u; static int lfo_run;
+static uint64_t lfo_acc, lfo_q16; static uint32_t lfo_was_at, lfo_at, lfo_seed = 0x2545f491u; static int lfo_run;
 VS_CTRL int vs_lfo_value(unsigned t, unsigned i) { return t < VS_TRACKS && i < 2 ? lfo_out[t][i] : 0; }
-VS_CTRL void vs_lfo_tick(uint32_t now)
+/* The three tracks as their LFOs have them now: the sound playing, or the next */
+VS_CTRL static void lfo_pass(int next, const uint8_t (*param)[VS_NPARAM], const uint8_t (*lfo)[2][4])
 {
-    lfo_acc += (uint64_t)(now - lfo_was_at) * st.mparam[VS_M_TEMPO]; lfo_was_at = now;   /* ms x BPM: a new TEMPO goes on from here */
-    if (running != lfo_run) { lfo_run = running; if (running) lfo_acc = 0; }   /* PLAY: in step with the bar */
-    if (now - lfo_at < 12u) return;
-    lfo_at = now;
-    uint64_t q16 = lfo_acc * 4u * 65536u / 60000u;   /* 16ths, Q16 */
-    uint8_t moved = 0;
     for (unsigned t = 0; t < VS_TRACKS; ++t) {
         uint8_t p[VS_NPARAM];
-        int any = 0;
+        int any = next || (lfo_was >> t & 1u), moved = 0;   /* 1 once more after an LFO lets go: back to its settings */
+        copy(p, param[t], VS_NPARAM);
         for (unsigned i = 0; i < 2; ++i) {
-            const uint8_t *l = st.lfo[t][i];
-            unsigned ph = (unsigned)((q16 / lfo_16ths[l[1] % VS_LFO_RATES]) & 0xffffu);
+            const uint8_t *l = lfo[t][i];
+            unsigned ph = (unsigned)((lfo_q16 / lfo_16ths[l[1] % VS_LFO_RATES]) & 0xffffu);
             int v;
             switch (l[3]) {
             case 1: v = ph < 32768u ? (int)(ph >> 6) - 256 : 768 - (int)(ph >> 6); break;   /* TRI */
             case 2: v = 256 - (int)(ph >> 7); break;                                          /* SAW, falling */
             case 3: v = ph < 32768u ? 256 : -256; break;                                      /* SQUARE */
             case 4:                                                                           /* RANDOM, held */
-                if (ph < lfo_last[t][i]) {
+                if (!next && ph < lfo_last[t][i]) {
                     lfo_seed ^= lfo_seed << 13; lfo_seed ^= lfo_seed >> 17; lfo_seed ^= lfo_seed << 5;
                     lfo_rnd[t][i] = (int16_t)((int)(lfo_seed >> 20 & 511) - 256);
                 }
                 v = lfo_rnd[t][i]; break;
             default: v = lut_sin((uint32_t)ph << 16) >> 16; break;                            /* SINE */
             }
-            lfo_last[t][i] = (uint16_t)ph;
-            lfo_out[t][i] = (int16_t)v;
+            if (!next) { lfo_last[t][i] = (uint16_t)ph; lfo_out[t][i] = (int16_t)v; }
             if (!l[0] || l[0] > VS_NPARAM || l[2] == 64) continue;
-            if (!any) { for (unsigned k = 0; k < VS_NPARAM; ++k) p[k] = st.param[t][k]; any = 1; }
+            any = moved = 1;
             unsigned d = l[0] - 1u;
             p[d] = (uint8_t)clampi32(p[d] + ((int)l[2] - 64) * v / 256, 0, 127);
         }
-        if (any) { compute_coef(&coef[t], p, t); moved |= (uint8_t)(1u << t); }
-        else if (lfo_was >> t & 1u) compute_coef(&coef[t], st.param[t], t);   /* let go: back to its settings */
+        if (!next && kit_live != kit_now) return;           /* the pattern changed under us: next time */
+        if (any) compute_coef(next ? &next_coefs[t] : &coef[t], p, t);
+        if (!next) lfo_was = (uint8_t)((lfo_was & ~(1u << t)) | (unsigned)moved << t);
     }
-    lfo_was = moved;
+}
+VS_CTRL void vs_lfo_tick(uint32_t now)
+{
+    lfo_acc += (uint64_t)(now - lfo_was_at) * st.mparam[VS_M_TEMPO]; lfo_was_at = now;   /* ms x BPM: a new TEMPO goes on from here */
+    if (running != lfo_run) { lfo_run = running; if (running) lfo_acc = 0; }   /* PLAY: in step with the bar */
+    int due = now - lfo_at >= 12u;
+    if (due) { lfo_at = now; lfo_q16 = lfo_acc * 4u * 65536u / 60000u; }   /* 16ths, Q16 */
+    if (kit_live != kit_now) {                              /* another pattern plays: its settings, for the panel */
+        kit_put(&st, kit_live); kit_live = kit_now; kit_get(kit_live);
+        wt_pick(0, st.param[VS_LEAD_T]); recompute_master(&m, st.mparam);   /* as they are already, unless a knob came between */
+        lfo_was = 7; due = 1;
+    }
+    if (due) lfo_pass(0, (const uint8_t (*)[VS_NPARAM])st.param, (const uint8_t (*)[2][4])st.lfo);
+    unsigned q = st.current;                                /* picked while stopped: now. Else what comes next */
+    if (q == kit_live) q = pattern_after(1);
+    if (q == kit_live || (!due && kit_ready == q)) return;
+    if (kit_ready != q) kit_ready = 0xff;
+    const struct vs_kit *k = &st.kit[q];
+    uint8_t mp[VS_NMPARAM]; copy(mp, st.mparam, VS_NMPARAM); copy(mp, k->fx, VS_NFX);   /* tempo, swing, key and scale are the project's */
+    wt_pick(1, k->param[VS_LEAD_T]);
+    recompute_master(&next_m, mp);
+    lfo_pass(1, k->param, k->lfo);
+    __asm__ volatile("" ::: "memory");
+    kit_ready = (uint8_t)q;
 }
 
 VS_CTRL void vs_engine_apply_all(void)
 {
+    kit_ready = 0xff; kit_live = kit_now = st.current;
     scale_build();
     for (unsigned t = 0; t < VS_TRACKS; ++t) recompute_track(t);
-    recompute_master();
+    recompute_master(&m, st.mparam);
 }
+VS_CTRL void vs_pattern_copy(unsigned to)
+{
+    const unsigned q = st.current;
+    st.pattern[to] = st.pattern[q];
+    copy(st.lock[to], st.lock[q], sizeof st.lock[to]); copy(st.punch[to], st.punch[q], sizeof st.punch[to]);
+    kit_put(&st, to);
+}
+unsigned vs_pattern_live(void) { return kit_live; }
 
 VS_CTRL void vs_engine_init(void)
 {
@@ -1133,7 +1204,7 @@ VS_CTRL void vs_mparam_set(unsigned p, int v)
     else if (p == VS_M_LENGTH || p == VS_M_PATTERN) return;   /* key and scale: vs_key_step, vs_scale_step */
     else v = clampi(v, 0, 127);
     st.mparam[p] = (uint8_t)v;
-    recompute_master();
+    if (kit_live == kit_now) recompute_master(&m, st.mparam);
 }
 
 VS_CTRL static void ring_push(struct vs_ring *r, unsigned t, unsigned v, unsigned note)
@@ -1324,6 +1395,26 @@ VS_SHARED uint32_t pitch_run(unsigned t, struct vs_voice *v, const struct vs_coe
 /* a duck: down to `vel` (Q24), then back over RELEASE */
 VS_RARE void duck_go(int32_t vel) { dk_lvl = vel; dk_ph = Q24; dk_lane = (uint16_t)(dk_lane | 1u << ((tick ? tick - 1u : 0u) & 15u)); }
 
+/* Where one pattern's sound cuts to the next, what is still ringing would jump:
+ * a click. So the jump is taken out of the mix and let back in over a few ms. */
+static uint8_t seam_new; static int32_t seam[2], seam_last[2];
+VS_RARE void seam_run(int32_t *o, unsigned n)
+{
+    for (unsigned s = 0; s < 2; ++s, ++o) {
+        int32_t c = seam_new ? seam_last[s] - o[0] : seam[s];
+        if (c) VS_NO_UNROLL for (unsigned k = 0; k < n; ++k) { o[2 * k] = clampi32(o[2 * k] + c, -8388607, 8388607); c = c * 127 / 128; }
+        seam[s] = c; seam_last[s] = o[2 * (n - 1u)];
+    }
+    seam_new = 0;
+}
+/* The pattern has changed: its sound comes in whole. A note with locks keeps them till the next. */
+VS_RARE void kit_flip(void)
+{
+    if (kit_ready != st.current) return;                    /* nothing new, or not worked out yet: a moment later, then */
+    if (copy32(coef, next_coefs, sizeof coef) | copy32(&m, &next_m, sizeof m)) seam_new = 1;
+    wt_now = wt_next; kit_now = kit_ready; kit_ready = 0xff;
+}
+
 VS_RARE void step_tick(void)
 {
     struct vs_pattern *p;
@@ -1340,6 +1431,7 @@ VS_RARE void step_tick(void)
     }
     if (pattern_pending != 0xff && (tick & 15u) == 0) {
         st.current = pattern_pending; pattern_pending = 0xff;
+        kit_flip();
     }
     p = &st.pattern[st.current];
     unsigned b = tick & 15u, lane = 0;       /* the punch-in lane joins the held keys */
@@ -1613,7 +1705,7 @@ VS_SHARED void wave_run(uint32_t *phase, uint32_t inc, int32_t p0, int32_t p1, i
 {
     unsigned sz = 0;                                        /* the size whose harmonics fit under half the sample rate */
     for (uint32_t q = inc; q > (1u << 25) && sz < 4u; q >>= 1) ++sz;
-    const int16_t *t = &wt[0][wt_at[sz]];
+    const int16_t *t = &wt[wt_now][0][wt_at[sz]];
     const int32_t dp = ramp(p0, p1, n); const unsigned sh = WT_SH(sz);
     uint32_t ph = *phase;
     for (unsigned k = 0; k < n; ++k, ph += inc, p0 += dp) {
@@ -1999,6 +2091,7 @@ VS_AUDIO_CODE void vs_render(int32_t *out, unsigned frames)
         else if (!rq && running) { running = 0; release_all(); }
         else if (!rq) silence_all();   /* STOP while stopped: empty the tank */
     }
+    kit_flip();
     if (running || ring_ui.tail != ring_ui.head || ring_midi.tail != ring_midi.head) tail_cap = 0;
     drain_ring(&ring_ui);
     drain_ring(&ring_midi);
@@ -2050,6 +2143,7 @@ VS_AUDIO_CODE void vs_render(int32_t *out, unsigned frames)
             if (t == VS_DRONE_T) drone_run(len); else if (t == VS_LEAD_T) lead_run(len); else bass_run(len);
         }
         fx_run(out + 2 * n, len, perf);
+        seam_run(out + 2 * n, len);
         n += len;
     }
     for (unsigned t = 0; t < VS_TRACKS; ++t) {
@@ -2191,7 +2285,7 @@ VS_CTRL void vs_mparam_format(unsigned p, char out[8])
 VS_CTRL int vs_wave_point(unsigned pos, unsigned i)
 {
     const int p = (int)pos * WT_TOP / 127, back = (i & 63u) >= 32u;
-    const int16_t *q = &wt[p >> 16][(back ? 64u - (i & 63u) : i & 63u) * 4u];
+    const int16_t *q = &wt[wt_now][p >> 16][(back ? 64u - (i & 63u) : i & 63u) * 4u];
     const int x = (q[0] + (((q[WT_LEN] - q[0]) * ((p & 0xffff) >> 2)) >> 14)) >> 8;
     return back ? -x : x;
 }
@@ -2221,8 +2315,9 @@ VS_CTRL int vs_vco_point(unsigned w, unsigned i)
 /* Version 1: page 6 was GRIT, FOLD or MOTION and is page 3 now, and BASS and
  * LEAD had other voices: those start from the new sounds, all else is kept. */
 VS_CTRL static unsigned v1_param(unsigned p) { return p < 8 || p > 23 ? p : p < 20 ? p + 4 : p - 12; }
-VS_CTRL void vs_state_upgrade(struct vs_state *s)
+VS_CTRL void vs_state_upgrade(struct vs_state *s, unsigned version)
 {
+    if (version > 1u) { kit_all(s); return; }               /* one sound: every pattern gets it */
     bend_defaults(s);
     for (unsigned t = 0; t < VS_TRACKS; ++t) {
         uint8_t was[VS_NPARAM];
@@ -2242,6 +2337,7 @@ VS_CTRL void vs_state_upgrade(struct vs_state *s)
         l->param = (uint8_t)v1_param(l->param);
         if (l->track != VS_DRONE_T && l->param < 12) l->step = 0xff;
     }
+    kit_all(s);
 }
 
 VS_CTRL uint32_t vs_crc32(const void *data, size_t bytes)
@@ -2254,24 +2350,27 @@ VS_CTRL uint32_t vs_crc32(const void *data, size_t bytes)
     return ~c;
 }
 
+/* a sound: its settings and effects, LFOs and bends */
+VS_CTRL static int kit_valid(const uint8_t *p, const uint8_t *l, const uint8_t *b)
+{
+    for (unsigned i = 0; i < offsetof(struct vs_kit, lfo); ++i) if (p[i] > 127) return 0;
+    for (unsigned i = 0; i < VS_TRACKS * 2u; ++i, l += 4)
+        if (l[0] > VS_NPARAM || l[1] >= VS_LFO_RATES || l[2] > 127 || l[3] >= VS_LFO_SHAPES) return 0;
+    for (unsigned t = 0; t < VS_TRACKS; ++t, b += 2) if (b[0] - 1u > 23u || b[1] > 127) return 0;
+    return 1;
+}
 VS_CTRL int vs_state_valid(const struct vs_state *s)
 {
-    for (unsigned t = 0; t < VS_TRACKS; ++t)
-        for (unsigned p = 0; p < VS_NPARAM; ++p) if (s->param[t][p] > 127) return 0;
-    for (unsigned p = 0; p < VS_NMPARAM; ++p) {
+    if (!kit_valid((const uint8_t *)s, s->lfo[0][0], s->bend[0])) return 0;
+    for (unsigned q = 0; q < VS_PATTERNS; ++q) if (!kit_valid((const uint8_t *)&s->kit[q], s->kit[q].lfo[0][0], s->kit[q].bend[0])) return 0;
+    for (unsigned p = VS_NFX; p < VS_NMPARAM; ++p) {
         if (p == VS_M_TEMPO) { if (s->mparam[p] < 40 || s->mparam[p] > 250) return 0; }
         else if (s->mparam[p] > 127) return 0;
     }
     if (s->current >= VS_PATTERNS) return 0;
     if (s->slot >= VS_SLOTS && s->slot != 0xff) return 0;
     if (s->link > 7u) return 0;
-    for (unsigned t = 0; t < VS_TRACKS; ++t) if (s->bend[t][0] - 1u > 23u || s->bend[t][1] > 127) return 0;
     if (s->song_len > VS_SONG_LEN || s->song_on > 1 || s->song_stop > 1) return 0;
-    for (unsigned t = 0; t < VS_TRACKS; ++t)
-        for (unsigned i = 0; i < 2; ++i) {
-            const uint8_t *l = s->lfo[t][i];
-            if (l[0] > VS_NPARAM || l[1] >= VS_LFO_RATES || l[2] > 127 || l[3] >= VS_LFO_SHAPES) return 0;
-        }
     for (unsigned i = 0; i < s->song_len; ++i)
         if (s->song[i].pattern >= VS_PATTERNS || !s->song[i].bars || s->song[i].bars > 64) return 0;
     for (unsigned q = 0; q < VS_PATTERNS; ++q)

@@ -76,8 +76,14 @@ patch("app/midi_router.c", [
 ])
 # M-VAVE's project editor (SysEx commands 1-10 and DX7 voice dumps) edits the
 # stock instrument, which never plays here. Refusing them drops about 4 KB.
-# Kept: status, the sample bank, MMC, and the update protocol (the SDK's own).
+# The sample bank goes too: our saves are in its place, and an upload would
+# erase them. Kept: status, MMC, and the update protocol (the SDK's own).
+patch("app/samples.c", [
+    ("    unbind();\n    state = total = position = 0;\n    checksum = ~0U;\n    state = 1;\n", "    state = 0;   /* no bank */\n"),
+    ("    if (state == 3 && fm1_millis() - changed_at > 10000U)\n", "    return;\n    if (state == 3 && fm1_millis() - changed_at > 10000U)\n"),
+])
 patch("app/transfer.c", [
+    ("    if (cmd == 12 && n == 4) return groove", "    if (cmd >= 12 && cmd <= 16) return r;   /* no sample bank */\n    if (cmd == 12 && n == 4) return groove"),
     ("    if (cmd == 1 && n == 2) {\n", "    if (cmd) return r;   /* no stock projects */\n    if (cmd == 1 && n == 2) {\n"),
     ("    if (message[1] == 0x43) {\n", "    if (message[1] == 0x43) goto discard;   /* no DX7 voices */\n    if (0) {\n"),
 ])

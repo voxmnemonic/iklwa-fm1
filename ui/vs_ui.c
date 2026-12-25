@@ -72,9 +72,9 @@ static struct {
     int confirm_key; uint32_t confirm_until;           /* armed double-press action */
     char slot_name[VS_SLOTS][13]; uint8_t slot_used[VS_SLOTS], slots_known;
     /* its other three lists: each track's sounds */
-    uint8_t bank, snd_at[VS_TRACKS];                    /* 0 projects, 1-3 a track; the slot + 1 each track's sound came from */
+    uint8_t bank, snd_at[VS_PATTERNS][VS_TRACKS];       /* 0 projects, 1-3 a track; the slot + 1 each track's sound came from */
     char snd_name[VS_NAME_LEN];
-    struct vs_sound was;                                /* the track as it was when its list opened, for BACK */
+    struct vs_sound was; uint8_t was_pat;               /* the track as it was when its list opened or this pattern came in, for BACK */
     /* SCL / ARP: a tap opens CORRUPT / MIXER, held with a step key they edit */
     uint32_t scl_at, arp_at; uint8_t scl_used, arp_used;
     uint32_t edit_at; uint8_t edit_used, keys;          /* a tap of EDIT = KEYS mode */
@@ -312,19 +312,21 @@ static void files_refresh(void)
     ui.slots_known = 1;
 }
 
+#define SND_AT(t) ui.snd_at[vs_pattern_live()][t]
+static void sound_keep(void) { ui.was_pat = (uint8_t)vs_pattern_live(); vs_sound_get(ui.bank - 1u, &ui.was); }
 /* Open a list: 0 the projects, 1-3 a track's sounds */
 static void file_bank(int b)
 {
     ui.bank = (uint8_t)b; ui.confirm_key = -1; ui.name_pos = 0;
     ui.file_cur = vs_state()->slot < VS_SLOTS ? vs_state()->slot : 0;
     if (b) {
-        const int t = b - 1, at = ui.snd_at[t];
+        const int t = b - 1, at = SND_AT(t);
         ui.track = t; ui.file_cur = at ? at - 1 : 0;
         const char *n = vs_track_name((unsigned)t);
         for (int i = 0; i < VS_NAME_LEN; ++i) ui.snd_name[i] = *n ? *n++ : ' ';
         struct vs_sound s;
         if (at && sound_read((unsigned)at - 1u, &s)) name_copy(ui.snd_name, s.name);
-        vs_sound_get((unsigned)t, &ui.was);
+        sound_keep();
     }
     files_refresh();
 }
@@ -358,7 +360,7 @@ static int confirmed(int key, uint32_t now, const char *ask)
 /* Another project is in: what the panel knew about the last one is gone */
 static void fresh_project(void)
 {
-    for (int i = 0; i < VS_TRACKS; ++i) ui.snd_at[i] = 0;
+    for (int i = 0; i < VS_PATTERNS * VS_TRACKS; ++i) (&ui.snd_at[0][0])[i] = 0;
     ui.solo = 0; ui.cr_key = -1; ui.song_cur = ui.song_top = 0;
 }
 
@@ -372,7 +374,7 @@ static void file_action(int act, uint32_t now)
     if (ui.bank) {
         const unsigned t = ui.bank - 1u, n = t * VS_SLOTS + (unsigned)slot;
         const int used = ui.slot_used[slot];
-        uint8_t *at = &ui.snd_at[t];
+        uint8_t *at = &SND_AT(t);
         struct vs_sound snd;
         int r = 0;
         slot_label(b, slot, sizeof b);
@@ -514,6 +516,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
 
     if (ui.view == VIEW_BOOT) {
         if (now - ui.boot_start > BOOT_MS || press || kpress) ui.view = VIEW_SEQ;   /* any key clears it, and does nothing else */
+        vs_locks_prepare(); vs_lfo_tick(now);     /* a drum machine may have started us already */
         return;
     }
 
@@ -627,9 +630,8 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
     if (press & (1u << VS_B_OCT_UP)) {
         if (held & (1u << VS_B_EDIT)) {
             int next = (st->current + 1) % VS_PATTERNS;
-            st->pattern[next] = st->pattern[st->current];
-            for (int i = 0; i < VS_LOCKS; ++i) st->lock[next][i] = st->lock[st->current][i];
-            for (int i = 0; i < 6; ++i) st->punch[next][i] = st->punch[st->current][i];
+            vs_pattern_copy((unsigned)next);
+            for (int i = 0; i < VS_TRACKS; ++i) ui.snd_at[next][i] = SND_AT(i);
             char b[24]; scopy(b, "COPIED TO ", sizeof b); char n[4]; sint(n, next + 1, 2); scat(b, n, sizeof b);
             vs_ui_notice(b, now, 1100);
         } else if (ui.step_page < 3) ++ui.step_page;
@@ -740,6 +742,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
 
     /* --- encoders --- */
     if (ui.view == VIEW_FILE) {
+        if (ui.bank && ui.was_pat != vs_pattern_live()) sound_keep();   /* another pattern, another sound */
         /* SELECT or K1 moves through slots; K3/K4 edit the project name */
         int d = in->enc[0] + in->enc[2];
         if (d) { ui.file_cur = (ui.file_cur + (d > 0 ? 1 : -1) + VS_SLOTS) % VS_SLOTS; ui.confirm_key = -1; }

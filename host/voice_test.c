@@ -64,13 +64,13 @@ int main(void)
     }
     /* the wavetables: equally loud, no numbers overrun, and nothing much between the harmonics on high notes */
     for (int t = 0; t < VS_TABLES; ++t) {
-        wt_build(t);
+        wt_build(0, t);
         double alias = -200;
         for (int u = 0; u < VS_WAVES; ++u) {
-            double e = 0; for (int i = 0; i < 128; ++i) e += (double)wt[u][i] * wt[u][i];
+            double e = 0; for (int i = 0; i < 128; ++i) e += (double)wt[0][u][i] * wt[0][u][i];
             e = sqrt(e / 128) / 16384;
             CHECK(e > 0.3 && e < 0.5, "%s wave %d has level %.2f", table_text[t], u + 1, e);
-            for (int i = 0; i < WT_LEN; ++i) CHECK(iabs(wt[u][i]) < 32767, "%s wave %d clips", table_text[t], u + 1);
+            for (int i = 0; i < WT_LEN; ++i) CHECK(iabs(wt[0][u][i]) < 32767, "%s wave %d clips", table_text[t], u + 1);
             if (u != 7) continue;
             for (int k = 0; k < 3; ++k) {
                 const double f = k == 0 ? 220 : k == 1 ? 659 : 1319; uint32_t ph = 0, inc = (uint32_t)(f * 4294967296.0 / N + 0.5);

@@ -30,8 +30,8 @@ TANK: a feedback reverb with the overdrive inside it, that you play with your ha
 - **DRONE:** four FM layers stacked in fifths, octaves or something worse, drifting and breathing.
 - **The TANK:** chorus into a feedback reverb that you can overdrive, freeze, drown the whole mix in, or drag down by octaves.
 - **Distortion on every track,** six kinds, and ducking that pumps on every beat or follows a drum machine's kick.
-- **A sequencer:** 16 patterns of up to 64 steps, each track its own length, with ratchets, accents, pitch bends, a sound lock
-  on any step, song mode and two LFOs a track.
+- **A sequencer:** 16 patterns of up to 64 steps, each with its own sound and effects that change with it. Each track has its own
+  length, and there are ratchets, accents, pitch bends, a sound lock on any step, song mode and two LFOs a track.
 - **18 built-in sounds,** six a track, and room to save your own.
 - **Three stock projects** that need nothing else plugged in: FUNERAL TOLL (doom), BODY COUNT (heavy EBM) and NO LIGHT (dark ambient).
 
